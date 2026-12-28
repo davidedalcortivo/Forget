@@ -24,6 +24,9 @@ namespace Forget.Tests.Oracle
 
         public string ConnectionString { get; private set; } = null!;
 
+        /// <summary>The connection string of a user that can insert into <c>GeneratedInt</c> but not read it.</summary>
+        public string InsertOnlyConnectionString { get; private set; } = null!;
+
         public async ValueTask InitializeAsync()
         {
             _container = new OracleBuilder("gvenzl/oracle-xe:21.3.0-slim-faststart")
@@ -177,6 +180,20 @@ namespace Forget.Tests.Oracle
             await ExecuteAsync(Connection, """CREATE TABLE "tenant_b"."TenantRow" ("Id" NUMBER(10) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL, "Amount" NUMBER(10) NOT NULL)""");
             await ExecuteAsync(Connection, """INSERT INTO "tenant_b"."TenantRow" VALUES (1, 'tenant_b', 20)""");
             await ExecuteAsync(Connection, """CREATE TABLE "tenant_b"."TenantOnlyRow" ("Id" NUMBER(10) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL, "Amount" NUMBER(10) NOT NULL)""");
+
+            // Keys the database generates: an identity, a text and a RAW default, and one set by a trigger.
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedInt" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY (START WITH 1000) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL UNIQUE)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedLong" ("Number" NUMBER(19) GENERATED ALWAYS AS IDENTITY (START WITH 5000000000) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedText" ("Id" VARCHAR2(40) DEFAULT RAWTOHEX(SYS_GUID()) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedRaw" ("Id" RAW(16) DEFAULT SYS_GUID() PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedByTrigger" ("Id" NUMBER(10) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE SEQUENCE "dbo"."GeneratedByTriggerSequence" START WITH 700""");
+            await ExecuteAsync(Connection, """CREATE TRIGGER "dbo"."SetGeneratedId" BEFORE INSERT ON "dbo"."GeneratedByTrigger" FOR EACH ROW BEGIN SELECT "dbo"."GeneratedByTriggerSequence".NEXTVAL INTO :NEW."Id" FROM DUAL; END;""");
+
+            await ExecuteAsync(Connection, $"CREATE USER \"insert_only\" IDENTIFIED BY \"{Password}\"");
+            await ExecuteAsync(Connection, "GRANT CREATE SESSION TO \"insert_only\"");
+            await ExecuteAsync(Connection, """GRANT INSERT ON "dbo"."GeneratedInt" TO "insert_only" """);
+            InsertOnlyConnectionString = new OracleConnectionStringBuilder(ConnectionString) { UserID = "\"insert_only\"", Password = Password }.ConnectionString;
 
             await Connection.LoadDbCacheAsync<Widget>();
             await Connection.LoadDbCacheAsync<HandlerRow>();

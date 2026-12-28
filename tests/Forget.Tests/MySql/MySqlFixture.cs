@@ -152,6 +152,16 @@ namespace Forget.Tests.MySql
                 INSERT INTO `tenant_b`.`TenantRow` VALUES (1, 'tenant_b', 20);
                 """;
             await tenantCommand.ExecuteNonQueryAsync();
+
+            // Keys the database generates: AUTO_INCREMENT, and two that LAST_INSERT_ID() knows nothing about.
+            await using MySqlCommand generatedCommand = Connection.CreateCommand();
+            generatedCommand.CommandText = """
+                CREATE TABLE `GeneratedInt` (`Id` INT AUTO_INCREMENT PRIMARY KEY, `Name` VARCHAR(50) NOT NULL UNIQUE) AUTO_INCREMENT = 1000;
+                CREATE TABLE `GeneratedLong` (`Number` BIGINT AUTO_INCREMENT PRIMARY KEY, `Name` VARCHAR(50) NOT NULL) AUTO_INCREMENT = 5000000000;
+                CREATE TABLE `GeneratedUuid` (`Id` CHAR(36) DEFAULT (UUID()) PRIMARY KEY, `Name` VARCHAR(50) NOT NULL);
+                CREATE TABLE `GeneratedUuidShort` (`Id` BIGINT UNSIGNED DEFAULT (UUID_SHORT()) PRIMARY KEY, `Name` VARCHAR(50) NOT NULL);
+                """;
+            await generatedCommand.ExecuteNonQueryAsync();
         }
 
         public async ValueTask DisposeAsync()

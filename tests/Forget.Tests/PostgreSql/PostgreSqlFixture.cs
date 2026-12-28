@@ -112,6 +112,22 @@ namespace Forget.Tests.PostgreSql
                 INSERT INTO tenant_a."TenantRow" VALUES (1, 'tenant_a', 10), (2, 'tenant_a', 10);
                 CREATE TABLE tenant_b."TenantRow" ("Id" INTEGER PRIMARY KEY, "Amount" INTEGER NOT NULL, "Name" TEXT NOT NULL);
                 INSERT INTO tenant_b."TenantRow" VALUES (1, 20, 'tenant_b'), (2, 20, 'tenant_b');
+
+                -- Keys the database generates: an identity, a uuid, one set by a trigger, and a trigger that skips the row.
+                CREATE TABLE dbo."GeneratedInt" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY (START WITH 1000) PRIMARY KEY, "Name" TEXT NOT NULL UNIQUE);
+                CREATE TABLE dbo."GeneratedLong" ("Number" BIGINT GENERATED ALWAYS AS IDENTITY (START WITH 5000000000) PRIMARY KEY, "Name" TEXT NOT NULL);
+                CREATE TABLE dbo."GeneratedUuid" ("Id" UUID DEFAULT gen_random_uuid() PRIMARY KEY, "Name" TEXT NOT NULL);
+                CREATE TABLE dbo."GeneratedByTrigger" ("Id" INTEGER PRIMARY KEY, "Name" TEXT NOT NULL);
+                CREATE SEQUENCE dbo.generated_by_trigger START WITH 700;
+                CREATE FUNCTION dbo.set_generated_id() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."Id" := nextval('dbo.generated_by_trigger'); RETURN NEW; END $$;
+                CREATE TRIGGER set_generated_id BEFORE INSERT ON dbo."GeneratedByTrigger" FOR EACH ROW EXECUTE FUNCTION dbo.set_generated_id();
+                CREATE TABLE dbo."GeneratedSkipped" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Name" TEXT NOT NULL);
+                CREATE FUNCTION dbo.skip_row() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
+                CREATE TRIGGER skip_row BEFORE INSERT ON dbo."GeneratedSkipped" FOR EACH ROW EXECUTE FUNCTION dbo.skip_row();
+
+                CREATE ROLE insert_only;
+                GRANT USAGE ON SCHEMA dbo TO insert_only;
+                GRANT INSERT ON dbo."GeneratedInt" TO insert_only;
                 """;
             await command.ExecuteNonQueryAsync();
         }

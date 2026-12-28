@@ -87,6 +87,27 @@ namespace Forget.SqlServer.Strategies
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
         }
 
+        public override SqlTemplate InsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            GeneratedIdSource generatedIdSource = SqlDialectStrategy.GetGeneratedIdSource<TEntity>();
+
+            if (generatedIdSource == GeneratedIdSource.None)
+                return BuildInsertSql<TEntity>(string.Empty, string.Empty, string.Empty);
+
+            string terminator = SqlDialectStrategy.Terminator;
+            string idParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName);
+
+            if (generatedIdSource == GeneratedIdSource.OutputParameter)
+                return BuildInsertSql<TEntity>(string.Empty, string.Empty, $"{terminator}SET {idParameter} = SCOPE_IDENTITY()");
+
+            string idColumn = SqlDialectStrategy.RenderIdentifier(EntityInfoCache<TEntity>.ColumnNamesByPropertyName[EntityInfoCache<TEntity>.IdProperty.Name]);
+
+            return BuildInsertSql<TEntity>(
+                $"DECLARE {idParameter} TABLE ({idColumn} SQL_VARIANT){terminator}",
+                $"OUTPUT INSERTED.{idColumn} INTO {idParameter}{Environment.NewLine}",
+                $"{terminator}SELECT {idColumn} FROM {idParameter}");
+        }
+
         public override SqlTemplate UpsertSqlBuilder<TEntity>() where TEntity : class
         {
             string tableName = EntityInfoCache<TEntity>.TableName;

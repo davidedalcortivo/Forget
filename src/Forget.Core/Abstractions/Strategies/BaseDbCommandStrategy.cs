@@ -198,6 +198,9 @@ namespace Forget.Core.Abstractions.Strategies
                 sqlBuffer.AppendSeparator(i, insertProperties.Length, false);
             }
 
+            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.OutputParameter)
+                AddGeneratedIdParameter(parameters, EntityInfoCache<TEntity>.IdProperty.PropertyType);
+
             string sql = SqlBuilderCache<TEntity, TStrategy>.InsertSql.Render(sqlBuffer);
             return new(sql, parameters);
         }

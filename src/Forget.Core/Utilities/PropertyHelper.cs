@@ -2,6 +2,7 @@
 using Forget.Core.Models;
 using System.Collections;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
 
@@ -106,6 +107,25 @@ namespace Forget.Core.Utilities
             return type == typeof(string) || type == typeof(byte[]);
         }
 
+        public static bool IsNumeric(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+
+            return _integralTypes.Contains(type) || type == typeof(float) || type == typeof(double) || type == typeof(decimal);
+        }
+
+        public static Type ToNullable(Type type)
+        {
+            return type.IsValueType && Nullable.GetUnderlyingType(type) is null ? typeof(Nullable<>).MakeGenericType(type) : type;
+        }
+
+        public static object ConvertTo(Type type, object value)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+
+            return type.IsInstanceOfType(value) ? value : Convert.ChangeType(value, type, CultureInfo.InvariantCulture);
+        }
+
         public static bool IsCompatible(Type propertyType, Type valueType)
         {
             propertyType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
@@ -199,6 +219,21 @@ namespace Forget.Core.Utilities
             UnaryExpression convertResult = Expression.Convert(propertyAccess, typeof(TKey));
 
             return Expression.Lambda<Func<TEntity, TKey>>(convertResult, instanceParam).Compile();
+        }
+
+        public static Action<TEntity, object> BuildSetterExpression<TEntity>(PropertyInfo property) where TEntity : class
+        {
+            Type type = typeof(TEntity);
+            ParameterExpression instanceParam = Expression.Parameter(type, "instance");
+            ParameterExpression valueParam = Expression.Parameter(typeof(object), "value");
+            Expression instanceCast = instanceParam;
+
+            if (property.DeclaringType is not null && property.DeclaringType != type)
+                instanceCast = Expression.Convert(instanceParam, property.DeclaringType);
+
+            MethodCallExpression setterCall = Expression.Call(instanceCast, property.SetMethod!, Expression.Convert(valueParam, property.PropertyType));
+
+            return Expression.Lambda<Action<TEntity, object>>(setterCall, instanceParam, valueParam).Compile();
         }
     }
 }

@@ -130,7 +130,7 @@ namespace Forget.Core.Abstractions.Strategies
         public virtual async Task<int> InsertImplAsync<TEntity>(DbConnection connection, bool sync, TEntity entity, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             DbCommandInfo command = dbCommandStrategy.InsertCommand(connection, entity);
-            return await ExecuteImplAsync(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            return await ExecuteInsertImplAsync(connection, sync, command, entity, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
         public virtual async Task<int> DeleteImplAsync<TEntity>(DbConnection connection, bool sync, TEntity entity, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class

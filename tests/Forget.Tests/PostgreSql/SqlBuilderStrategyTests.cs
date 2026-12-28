@@ -126,6 +126,21 @@ namespace Forget.Tests.PostgreSql
         }
 
         [Fact]
+        public void Insert_WithAGeneratedKey_ReturnsItsColumn()
+        {
+            string sql = _strategy.InsertSqlBuilder<GeneratedLongRow>().Render("<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "INSERT INTO \"dbo\".\"GeneratedLong\" (",
+                "    \"Name\"",
+                ")",
+                "VALUES (",
+                "<<VALUES>>",
+                ")",
+                "RETURNING \"Number\";"), sql);
+        }
+
+        [Fact]
         public void Delete_HasWhereSlotRightAfterTableName()
         {
             string sql = _strategy.DeleteSqlBuilder<Widget>().Render("<<WHERE>>");

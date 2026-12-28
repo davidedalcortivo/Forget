@@ -5,6 +5,7 @@ using Forget.Core.Models;
 using Forget.Core.Utilities;
 using System.Collections;
 using System.Collections.Immutable;
+using System.Data;
 using System.Data.Common;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -48,6 +49,18 @@ namespace Forget.Core.Abstractions.Strategies
             }
 
             return idList;
+        }
+
+        protected virtual void AddGeneratedIdParameter(DynamicParameters parameters, Type idType)
+        {
+            (DbType dbType, int? size) = idType switch
+            {
+                Type type when type == typeof(string) => (DbType.String, 4000),
+                Type type when type == typeof(byte[]) => (DbType.Binary, 2000),
+                _ => (DbType.Decimal, (int?)null)
+            };
+
+            parameters.Add(SqlTranslationContext.GeneratedIdParameterName, null, dbType, ParameterDirection.Output, size);
         }
 
         protected virtual (string?, DynamicParameters?) Translate<TEntity>(ISqlDialectStrategy sqlDialectStrategy, Expression<Func<TEntity, bool>>? predicate, DynamicParameters? parameters) where TEntity : class

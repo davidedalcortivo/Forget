@@ -792,6 +792,12 @@ namespace Forget.MySql.Extensions
         /// Every property that is not marked <see cref="NotMappedAttribute"/> or as database-generated
         /// is included in the generated <c>INSERT</c>, including the identifier property
         /// unless it is itself database-generated.
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the value the database
+        /// generated is read back and set on <paramref name="entity"/>.
+        /// Only a numeric <c>AUTO_INCREMENT</c> identifier can be read back: with any other one, for example a
+        /// <c>DEFAULT (UUID())</c>, the row is inserted and the entity keeps the value it had.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.

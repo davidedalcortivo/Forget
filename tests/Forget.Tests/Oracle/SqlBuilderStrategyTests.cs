@@ -353,6 +353,35 @@ namespace Forget.Tests.Oracle
         }
 
         [Fact]
+        public void Insert_WithAGeneratedKey_ReturnsItIntoAParameter()
+        {
+            string sql = _strategy.InsertSqlBuilder<GeneratedIntRow>().Render("<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "INSERT INTO \"dbo\".\"GeneratedInt\" (",
+                "    \"Name\"",
+                ")",
+                "VALUES (",
+                "<<VALUES>>",
+                ")",
+                "RETURNING \"Id\" INTO :p_0"), sql);
+        }
+
+        [Fact]
+        public void Insert_WithAGeneratedKeyThatCannotBeReadBack_IsAPlainInsert()
+        {
+            string sql = _strategy.InsertSqlBuilder<GeneratedTokenRow>().Render("<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "INSERT INTO \"dbo\".\"GeneratedInt\" (",
+                "    \"Name\"",
+                ")",
+                "VALUES (",
+                "<<VALUES>>",
+                ")"), sql);
+        }
+
+        [Fact]
         public void Delete_HasWhereSlotRightAfterTableName()
         {
             string sql = _strategy.DeleteSqlBuilder<Widget>().Render("<<WHERE>>");

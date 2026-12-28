@@ -108,6 +108,38 @@ namespace Forget.Tests.SqlServer
         }
 
         [Fact]
+        public void Insert_WithANumericGeneratedKey_ReadsScopeIdentityIntoAParameter()
+        {
+            string sql = _strategy.InsertSqlBuilder<GeneratedIntRow>().Render("<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "INSERT INTO [dbo].[GeneratedInt] (",
+                "    [Name]",
+                ")",
+                "VALUES (",
+                "<<VALUES>>",
+                ");",
+                "SET @p_0 = SCOPE_IDENTITY();"), sql);
+        }
+
+        [Fact]
+        public void Insert_WithAnyOtherGeneratedKey_ReadsItThroughATableVariable()
+        {
+            string sql = _strategy.InsertSqlBuilder<GeneratedGuidRow>().Render("<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "DECLARE @p_0 TABLE ([Id] SQL_VARIANT);",
+                "INSERT INTO [dbo].[GeneratedGuid] (",
+                "    [Name]",
+                ")",
+                "OUTPUT INSERTED.[Id] INTO @p_0",
+                "VALUES (",
+                "<<VALUES>>",
+                ");",
+                "SELECT [Id] FROM @p_0;"), sql);
+        }
+
+        [Fact]
         public void Delete_HasWhereSlotRightAfterTableName()
         {
             string sql = _strategy.DeleteSqlBuilder<Widget>().Render("<<WHERE>>");

@@ -89,24 +89,7 @@ namespace Forget.Core.Abstractions.Strategies
 
         public virtual SqlTemplate InsertSqlBuilder<TEntity>() where TEntity : class
         {
-            string tableName = EntityInfoCache<TEntity>.TableName;
-            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
-            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-
-            StringBuilder sqlBuffer = new();
-
-            sqlBuffer.Append("INSERT INTO ");
-            sqlBuffer.Append(SqlDialectStrategy.RenderTable(schemaName, tableName));
-            sqlBuffer.Append(" (");
-            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, null, "    ", false, false);
-            sqlBuffer.AppendLine();
-            sqlBuffer.AppendLine(")");
-            sqlBuffer.AppendLine("VALUES (");
-            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
-            sqlBuffer.Append(')');
-            sqlBuffer.Append(SqlDialectStrategy.Terminator);
-
-            return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
+            return BuildInsertSql<TEntity>(string.Empty, string.Empty, string.Empty);
         }
 
         public virtual SqlTemplate DeleteSqlBuilder<TEntity>() where TEntity : class

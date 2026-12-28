@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `Insert` and `InsertAsync` read back the key the database generated and set it on the entity, when the key is marked with
+  `[DatabaseGenerated]` and has a setter. An entity whose key is not marked is inserted exactly as before. The key can't be
+  read back, and the entity keeps the value it had, on MySQL when it is not an `AUTO_INCREMENT` number, on Oracle when
+  the property is not a number, a `string` or a `byte[]`, and on SQL Server when it is a number that comes from a sequence.
 - Every package now contains a build for .NET 10 next to the one for .NET 8, and NuGet picks the right one. A project
   that targets .NET 8 or .NET 9 uses the .NET 8 build, with the same drivers as before.
 
@@ -27,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
     `AddNpgsqlDataSource` become ambiguous (CS0121).
 - In the same projects, Forget.SqlServer also depends on Microsoft.Bcl.Cryptography 10.0.16, because
   Microsoft.Data.SqlClient 8.0.0 asks for a version affected by CVE-2026-128145.
+- `Insert` of an entity with a generated key needs the right to read the table, not only to insert into it, on Oracle and
+  PostgreSQL, and on SQL Server when the key is not a number. A database user who can only insert gets an error from
+  `Insert` and can call `InsertRange([entity])`, which doesn't read the key back.
+- `InsertCommand` returns the statement that `Insert` runs, so for an entity with a generated key it also contains the part
+  that reads the key back.
 
 ## [2.5.0] - 2026-12-28
 

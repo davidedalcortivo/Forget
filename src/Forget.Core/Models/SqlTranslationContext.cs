@@ -10,6 +10,8 @@ namespace Forget.Core.Models
 {
     internal sealed partial class SqlTranslationContext
     {
+        public const string GeneratedIdParameterName = $"{_parameterPrefix}_0";
+
         private const string _parameterPrefix = "p";
         private readonly Stack<StringBuilder> _stack;
 

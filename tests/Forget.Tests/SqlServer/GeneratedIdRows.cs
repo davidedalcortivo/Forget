@@ -1,0 +1,139 @@
+using Dapper;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Data;
+
+
+namespace Forget.Tests.SqlServer
+{
+    [Table("GeneratedInt", Schema = "dbo")]
+    internal sealed class GeneratedIntRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    [Table("GeneratedInt", Schema = "dbo")]
+    internal sealed class GeneratedNullableRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int? Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    [Table("GeneratedInt", Schema = "dbo")]
+    internal sealed class GeneratedDecimalRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public decimal Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    [Table("GeneratedInt", Schema = "dbo")]
+    internal sealed class GeneratedReadOnlyRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    internal abstract class GeneratedRowBase
+    {
+        [Key]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; private set; }
+    }
+
+    [Table("GeneratedInt", Schema = "dbo")]
+    internal sealed class GeneratedInheritedRow : GeneratedRowBase
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    /// <summary>A key whose column has another name, and whose property name cannot be an Oracle bind variable.</summary>
+    [Table("GeneratedLong", Schema = "dbo")]
+    internal sealed class GeneratedLongRow
+    {
+        [Key]
+        [Column("Number")]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public long Uid { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    internal readonly record struct GeneratedToken(int Value);
+
+    internal sealed class GeneratedTokenHandler : SqlMapper.TypeHandler<GeneratedToken>
+    {
+        public override void SetValue(IDbDataParameter parameter, GeneratedToken value)
+        {
+            parameter.DbType = DbType.Int32;
+            parameter.Value = value.Value;
+        }
+
+        public override GeneratedToken Parse(object value)
+        {
+            return new GeneratedToken(Convert.ToInt32(value));
+        }
+    }
+
+    [Table("GeneratedInt", Schema = "dbo")]
+    internal sealed class GeneratedTokenRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public GeneratedToken Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    [Table("GeneratedGuid", Schema = "dbo")]
+    internal sealed class GeneratedGuidRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public Guid Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    [Table("GeneratedText", Schema = "dbo")]
+    internal sealed class GeneratedTextRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public string Id { get; set; } = string.Empty;
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    [Table("GeneratedSequence", Schema = "dbo")]
+    internal sealed class GeneratedSequenceRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    [Table("GeneratedAudited", Schema = "dbo")]
+    internal sealed class GeneratedAuditedRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    [Table("GeneratedInstead", Schema = "dbo")]
+    internal sealed class GeneratedInsteadRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+}

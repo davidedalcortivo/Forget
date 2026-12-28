@@ -13,6 +13,8 @@ namespace Forget.Core.Caching
         public static string TableName { get; }
         public static string? SchemaName { get; }
         public static PropertyInfo IdProperty { get; }
+        public static DatabaseGeneratedOption IdGeneratedOption { get; }
+        public static Action<TEntity, object>? GeneratedIdSetter { get; }
         public static ImmutableArray<PropertyInfo> Properties { get; }
         public static ImmutableArray<PropertyInfo> UpdateProperties { get; }
         public static ImmutableArray<PropertyInfo> InsertProperties { get; }
@@ -68,6 +70,11 @@ namespace Forget.Core.Caching
 
                 IdProperty = idNamedProperty;
             }
+
+            IdGeneratedOption = IdProperty.GetCustomAttribute<DatabaseGeneratedAttribute>()?.DatabaseGeneratedOption ?? DatabaseGeneratedOption.None;
+
+            if (IdGeneratedOption > DatabaseGeneratedOption.None && IdProperty.SetMethod is not null)
+                GeneratedIdSetter = PropertyHelper.BuildSetterExpression<TEntity>(IdProperty);
 
             TableAttribute? tableAttribute = entityType.GetCustomAttribute<TableAttribute>();
             TableName = tableAttribute?.Name ?? entityType.Name;

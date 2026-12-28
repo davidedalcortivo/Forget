@@ -114,6 +114,36 @@ namespace Forget.Tests.MySql
         }
 
         [Fact]
+        public void Insert_WithAGeneratedKey_ResetsAndReadsLastInsertId()
+        {
+            string sql = _strategy.InsertSqlBuilder<GeneratedIntRow>().Render("<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "DO LAST_INSERT_ID(0);",
+                "INSERT INTO `GeneratedInt` (",
+                "    `Name`",
+                ")",
+                "VALUES (",
+                "<<VALUES>>",
+                ");",
+                "SELECT NULLIF(LAST_INSERT_ID(), 0);"), sql);
+        }
+
+        [Fact]
+        public void Insert_WithAGeneratedKeyThatCannotBeReadBack_IsAPlainInsert()
+        {
+            string sql = _strategy.InsertSqlBuilder<GeneratedUuidRow>().Render("<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "INSERT INTO `GeneratedUuid` (",
+                "    `Name`",
+                ")",
+                "VALUES (",
+                "<<VALUES>>",
+                ");"), sql);
+        }
+
+        [Fact]
         public void Delete_HasWhereSlotRightAfterTableName()
         {
             string sql = _strategy.DeleteSqlBuilder<Widget>().Render("<<WHERE>>");

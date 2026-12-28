@@ -164,6 +164,33 @@ namespace Forget.Tests.SqlServer
             await tenantCommand.ExecuteNonQueryAsync();
 
             TenantConnectionString = new SqlConnectionStringBuilder(ConnectionString) { UserID = "tenant_login", Password = tenantPassword }.ConnectionString;
+
+            // Keys the database generates: an identity, a guid, a text, one from a sequence, and two tables with a trigger: one
+            // that writes to an identity of its own and returns a result set, and one that inserts the row itself.
+            foreach (string sql in new[]
+            {
+                """
+                CREATE TABLE dbo.GeneratedInt (Id INT IDENTITY(1000,1) PRIMARY KEY, Name NVARCHAR(50) NOT NULL UNIQUE);
+                CREATE TABLE dbo.GeneratedLong (Number BIGINT IDENTITY(5000000000,1) PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
+                CREATE TABLE dbo.GeneratedGuid (Id UNIQUEIDENTIFIER DEFAULT NEWID() PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
+                CREATE TABLE dbo.GeneratedText (Id NVARCHAR(40) DEFAULT CONVERT(NVARCHAR(40), NEWID()) PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
+                CREATE SEQUENCE dbo.GeneratedIds AS INT START WITH 500;
+                CREATE TABLE dbo.GeneratedSequence (Id INT DEFAULT (NEXT VALUE FOR dbo.GeneratedIds) PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
+                CREATE TABLE dbo.GeneratedAudited (Id INT IDENTITY(1,1) PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
+                CREATE TABLE dbo.GeneratedAudit (Id INT IDENTITY(90000,1) PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
+                CREATE TABLE dbo.GeneratedInstead (Id INT IDENTITY(1,1) PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
+                CREATE USER insert_only WITHOUT LOGIN;
+                GRANT INSERT ON dbo.GeneratedInt TO insert_only;
+                GRANT INSERT ON dbo.GeneratedGuid TO insert_only;
+                """,
+                "CREATE TRIGGER dbo.AuditInsert ON dbo.GeneratedAudited AFTER INSERT AS BEGIN INSERT INTO dbo.GeneratedAudit (Name) SELECT Name FROM inserted; SELECT 12345 AS Stray; END",
+                "CREATE TRIGGER dbo.InsteadOfInsert ON dbo.GeneratedInstead INSTEAD OF INSERT AS INSERT INTO dbo.GeneratedInstead (Name) SELECT Name FROM inserted"
+            })
+            {
+                await using SqlCommand generatedCommand = Connection.CreateCommand();
+                generatedCommand.CommandText = sql;
+                await generatedCommand.ExecuteNonQueryAsync();
+            }
         }
 
         public async ValueTask DisposeAsync()

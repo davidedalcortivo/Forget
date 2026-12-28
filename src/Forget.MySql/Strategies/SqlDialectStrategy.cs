@@ -1,4 +1,8 @@
 ﻿using Forget.Core.Abstractions.Strategies;
+using Forget.Core.Caching;
+using Forget.Core.Models;
+using Forget.Core.Utilities;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Text;
 
 
@@ -36,6 +40,16 @@ namespace Forget.MySql.Strategies
         public override string CastAsString(string sql)
         {
             return $"CAST({sql} AS CHAR)";
+        }
+
+        public override GeneratedIdSource GetGeneratedIdSource<TEntity>() where TEntity : class
+        {
+            if (EntityInfoCache<TEntity>.GeneratedIdSetter is null)
+                return GeneratedIdSource.None;
+
+            bool isAutoIncrement = EntityInfoCache<TEntity>.IdGeneratedOption == DatabaseGeneratedOption.Identity && PropertyHelper.IsNumeric(EntityInfoCache<TEntity>.IdProperty.PropertyType);
+
+            return isAutoIncrement ? GeneratedIdSource.ResultSet : GeneratedIdSource.None;
         }
     }
 }

@@ -709,6 +709,11 @@ namespace Forget.PostgreSql.Extensions
         /// Every property that is not marked <see cref="NotMappedAttribute"/> or as database-generated
         /// is included in the generated <c>INSERT</c>, including the identifier property
         /// unless it is itself database-generated.
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the value the database
+        /// generated is read back and set on <paramref name="entity"/>.
+        /// Reading the value back requires the privilege to read the identifier column, not only to insert into the table.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.

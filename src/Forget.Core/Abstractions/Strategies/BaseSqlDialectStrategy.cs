@@ -1,4 +1,6 @@
-﻿using System.Collections.Concurrent;
+﻿using Forget.Core.Caching;
+using Forget.Core.Models;
+using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Text;
 
@@ -124,6 +126,11 @@ namespace Forget.Core.Abstractions.Strategies
         }
 
         public abstract string CastAsString(string sql);
+
+        public virtual GeneratedIdSource GetGeneratedIdSource<TEntity>() where TEntity : class
+        {
+            return EntityInfoCache<TEntity>.GeneratedIdSetter is null ? GeneratedIdSource.None : GeneratedIdSource.ResultSet;
+        }
 
         public string GetConnectionId(DbConnection connection)
         {

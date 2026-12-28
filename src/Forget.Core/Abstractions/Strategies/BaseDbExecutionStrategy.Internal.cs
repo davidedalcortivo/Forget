@@ -131,6 +131,45 @@ namespace Forget.Core.Abstractions.Strategies
             return await connection.ExecuteAsync(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
 
+        protected virtual async Task<int> ExecuteInsertImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, TEntity entity, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        {
+            GeneratedIdSource generatedIdSource = SqlDialectStrategy.GetGeneratedIdSource<TEntity>();
+
+            if (generatedIdSource == GeneratedIdSource.ResultSet)
+            {
+                EnsureTransaction(connection, transaction);
+
+                Type idType = PropertyHelper.ToNullable(EntityInfoCache<TEntity>.IdProperty.PropertyType);
+                List<object?> ids;
+
+                if (sync)
+                    ids = connection.Query(idType, command.Sql, command.Parameters, transaction, true, commandTimeout).AsList()!;
+                else
+                    ids = (await connection.QueryAsync(idType, new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false)).AsList()!;
+
+                if (ids.Count > 0)
+                    SetGeneratedId(entity, ids[0]);
+
+                return ids.Count;
+            }
+
+            int result = await ExecuteImplAsync(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+
+            if (generatedIdSource == GeneratedIdSource.OutputParameter)
+                SetGeneratedId(entity, command.Parameters!.Get<object?>(SqlTranslationContext.GeneratedIdParameterName));
+
+            return result;
+        }
+
+        protected virtual void SetGeneratedId<TEntity>(TEntity entity, object? id) where TEntity : class
+        {
+            if (id is null)
+                return;
+
+            Type idType = EntityInfoCache<TEntity>.IdProperty.PropertyType;
+            EntityInfoCache<TEntity>.GeneratedIdSetter!(entity, PropertyHelper.ConvertTo(idType, id));
+        }
+
         protected virtual async Task<int> ExecuteRangeImplAsync(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken)
         {
             EnsureTransaction(connection, transaction);

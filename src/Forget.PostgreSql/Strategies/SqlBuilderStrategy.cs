@@ -70,6 +70,17 @@ namespace Forget.PostgreSql.Strategies
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
         }
 
+        public override SqlTemplate InsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.None)
+                return BuildInsertSql<TEntity>(string.Empty, string.Empty, string.Empty);
+
+            string idName = EntityInfoCache<TEntity>.IdProperty.Name;
+            string idColumn = SqlDialectStrategy.RenderIdentifier(EntityInfoCache<TEntity>.ColumnNamesByPropertyName[idName]);
+
+            return BuildInsertSql<TEntity>(string.Empty, string.Empty, $"{Environment.NewLine}RETURNING {idColumn}");
+        }
+
         public override SqlTemplate UpsertSqlBuilder<TEntity>() where TEntity : class
         {
             return BuildUpsertSql<TEntity>(false);
