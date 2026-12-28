@@ -109,4 +109,39 @@ namespace Forget.Tests.MySql
 
         public string Name { get; set; } = string.Empty;
     }
+
+    [Table("GeneratedTypes")]
+    internal sealed class GeneratedTypesRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public int? Number { get; set; }
+        public decimal? Price { get; set; }
+        public DateTime? Moment { get; set; }
+        public bool? Flag { get; set; }
+        public byte[]? Data { get; set; }
+        public string? Note { get; set; }
+    }
+
+    [Table("GeneratedConcurrent")]
+    internal sealed class GeneratedConcurrentRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    /// <summary>The table has a <c>UNIQUE</c> index on <c>Sku</c>, which the entity does not declare with <c>[UpsertKey]</c>.</summary>
+    [Table("UpsertProduct")]
+    internal sealed class GeneratedUniqueRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public string Sku { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public int Stock { get; set; }
+    }
 }

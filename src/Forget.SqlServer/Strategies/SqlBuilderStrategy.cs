@@ -94,18 +94,11 @@ namespace Forget.SqlServer.Strategies
             if (generatedIdSource == GeneratedIdSource.None)
                 return BuildInsertSql<TEntity>(string.Empty, string.Empty, string.Empty);
 
-            string terminator = SqlDialectStrategy.Terminator;
-            string idParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName);
-
             if (generatedIdSource == GeneratedIdSource.OutputParameter)
-                return BuildInsertSql<TEntity>(string.Empty, string.Empty, $"{terminator}SET {idParameter} = SCOPE_IDENTITY()");
+                return BuildInsertSql<TEntity>(string.Empty, string.Empty, $"{SqlDialectStrategy.Terminator}SET {SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName)} = SCOPE_IDENTITY()");
 
-            string idColumn = SqlDialectStrategy.RenderIdentifier(EntityInfoCache<TEntity>.ColumnNamesByPropertyName[EntityInfoCache<TEntity>.IdProperty.Name]);
-
-            return BuildInsertSql<TEntity>(
-                $"DECLARE {idParameter} TABLE ({idColumn} SQL_VARIANT){terminator}",
-                $"OUTPUT INSERTED.{idColumn} INTO {idParameter}{Environment.NewLine}",
-                $"{terminator}SELECT {idColumn} FROM {idParameter}");
+            (string preamble, string output, string epilogue) = BuildGeneratedIdSql<TEntity>();
+            return BuildInsertSql<TEntity>(preamble, output, $"{SqlDialectStrategy.Terminator}{epilogue}");
         }
 
         public override SqlTemplate UpsertSqlBuilder<TEntity>() where TEntity : class
@@ -115,14 +108,30 @@ namespace Forget.SqlServer.Strategies
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
 
             string table = SqlDialectStrategy.RenderTable(schemaName, tableName);
+            string idColumn = RenderIdColumn<TEntity>();
+            string idParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName);
+            GeneratedIdSource generatedIdSource = SqlDialectStrategy.GetGeneratedIdSource<TEntity>();
+            (string preamble, string output, string epilogue) = BuildGeneratedIdSql<TEntity>();
 
             StringBuilder sqlBuffer = new();
 
+            sqlBuffer.Append(preamble);
             sqlBuffer.Append("UPDATE ");
             sqlBuffer.AppendLine(table);
             sqlBuffer.AppendLine("WITH (UPDLOCK, HOLDLOCK)");
             sqlBuffer.AppendLine("SET");
+
+            if (generatedIdSource == GeneratedIdSource.OutputParameter)
+            {
+                sqlBuffer.Append("    ");
+                sqlBuffer.Append(idParameter);
+                sqlBuffer.Append(" = ");
+                sqlBuffer.Append(idColumn);
+                sqlBuffer.AppendLine(",");
+            }
+
             sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.Append(output);
             sqlBuffer.AppendLine("WHERE");
             sqlBuffer.Append(SqlDialectStrategy.Placeholder);
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
@@ -135,11 +144,33 @@ namespace Forget.SqlServer.Strategies
             sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, null, "        ", false, false);
             sqlBuffer.AppendLine();
             sqlBuffer.AppendLine("    )");
+
+            if (generatedIdSource == GeneratedIdSource.ResultSet)
+            {
+                sqlBuffer.Append("    ");
+                sqlBuffer.Append(output);
+            }
+
             sqlBuffer.AppendLine("    VALUES (");
             sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
             sqlBuffer.Append("    )");
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
+
+            if (generatedIdSource == GeneratedIdSource.OutputParameter)
+            {
+                sqlBuffer.Append("    SET ");
+                sqlBuffer.Append(idParameter);
+                sqlBuffer.Append(" = SCOPE_IDENTITY()");
+                sqlBuffer.Append(SqlDialectStrategy.Terminator);
+            }
+
             sqlBuffer.AppendLine("END");
+
+            if (generatedIdSource == GeneratedIdSource.ResultSet)
+            {
+                sqlBuffer.Append(epilogue);
+                sqlBuffer.Append(SqlDialectStrategy.Terminator);
+            }
 
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
         }

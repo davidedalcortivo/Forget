@@ -1,5 +1,6 @@
 using Forget.Core.Caching;
 using Forget.Core.Models;
+using Forget.Core.Utilities;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -56,6 +57,15 @@ namespace Forget.Tests.Core
             public Guid Id { get; set; }
         }
 
+        private sealed class NaturalKey
+        {
+            [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+            public int Id { get; set; }
+
+            [UpsertKey]
+            public string Sku { get; set; } = string.Empty;
+        }
+
         private static void AssertSources<TEntity>(GeneratedIdSource mySql, GeneratedIdSource oracle, GeneratedIdSource postgreSql, GeneratedIdSource sqlServer) where TEntity : class
         {
             Assert.Equal(mySql, Forget.MySql.Strategies.SqlDialectStrategy.Instance.GetGeneratedIdSource<TEntity>());
@@ -100,6 +110,26 @@ namespace Forget.Tests.Core
         public void AGuidKey_IsReadWhereTheDatabaseGivesItBack()
         {
             AssertSources<GuidKey>(GeneratedIdSource.None, GeneratedIdSource.None, GeneratedIdSource.ResultSet, GeneratedIdSource.ResultSet);
+        }
+
+        [Fact]
+        public void AnUpsertKey_IsGeneratedOnlyWhenTheDatabaseAssignsIt()
+        {
+            Assert.Equal([nameof(NumericKey.Code)], EntityInfoCache<NumericKey>.GeneratedUpsertKeyProperties.Select(x => x.Name));
+            Assert.Equal([nameof(ReadOnlyKey.Id)], EntityInfoCache<ReadOnlyKey>.GeneratedUpsertKeyProperties.Select(x => x.Name));
+            Assert.Empty(EntityInfoCache<NaturalKey>.GeneratedUpsertKeyProperties);
+            Assert.Empty(EntityInfoCache<AssignedKey>.GeneratedUpsertKeyProperties);
+            Assert.Empty(EntityInfoCache<ComputedKey>.GeneratedUpsertKeyProperties);
+        }
+
+        [Fact]
+        public void AKey_HasAValue_OnlyWhenItIsNotTheDefaultOfItsType()
+        {
+            object?[] unset = [null, 0, 0L, 0m, 0d, (byte)0, 0UL, Guid.Empty, string.Empty, Array.Empty<byte>(), DayOfWeek.Sunday, default(DateTime)];
+            object?[] set = [1, -1, 5L, 0.5m, 0.1d, (byte)1, ulong.MaxValue, Guid.NewGuid(), "0", new byte[] { 0 }, DayOfWeek.Monday, new Uri("https://example.com")];
+
+            Assert.All(unset, x => Assert.False(PropertyHelper.IsAssigned(x)));
+            Assert.All(set, x => Assert.True(PropertyHelper.IsAssigned(x)));
         }
 
         [Fact]

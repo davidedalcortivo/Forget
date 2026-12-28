@@ -1002,6 +1002,12 @@ namespace Forget.Oracle.Extensions
         /// <c>ORA-00001</c> (unique constraint violated). Forget does not retry. If your workload can do this, handle that
         /// error and call again: by then the row exists, and it is updated.
         /// </para>
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the identifier of the row that was
+        /// inserted or updated is read back and set on <paramref name="entity"/>, with the same limits as <c>Insert</c>. In that case
+        /// this executes a PL/SQL block instead of a <c>MERGE</c>: an <c>UPDATE</c> that matches the row in the same way, followed by an
+        /// <c>INSERT</c> that runs only if no row was updated. What is said here about concurrent inserts applies to both.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.

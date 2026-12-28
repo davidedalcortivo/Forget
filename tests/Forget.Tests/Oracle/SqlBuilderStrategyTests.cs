@@ -435,6 +435,36 @@ namespace Forget.Tests.Oracle
         }
 
         [Fact]
+        public void Upsert_WithAGeneratedKey_UpdatesOrInsertsInABlockThatReturnsTheIdAndTheRows()
+        {
+            string sql = _strategy.UpsertSqlBuilder<UpsertProduct>().Render("<<SET>>", "<<KEY>>", "<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "BEGIN",
+                "    UPDATE \"dbo\".\"UpsertProduct\"",
+                "    SET",
+                "<<SET>>",
+                "    WHERE",
+                "<<KEY>>",
+                "    RETURNING MAX(\"Id\") INTO :p_0;",
+                "    :p_1 := SQL%ROWCOUNT;",
+                "",
+                "    IF SQL%ROWCOUNT = 0 THEN",
+                "        INSERT INTO \"dbo\".\"UpsertProduct\" (",
+                "            \"Sku\",",
+                "            \"Name\",",
+                "            \"Stock\"",
+                "        )",
+                "        VALUES (",
+                "<<VALUES>>",
+                "        )",
+                "        RETURNING \"Id\" INTO :p_0;",
+                "        :p_1 := SQL%ROWCOUNT;",
+                "    END IF;",
+                "END;"), sql);
+        }
+
+        [Fact]
         public void GetByIdRange_FiltersWithIn()
         {
             string sql = _strategy.GetByIdRangeSqlBuilder<Widget>().Render("<<IDS>>");

@@ -852,6 +852,12 @@ namespace Forget.Oracle.Extensions
         /// properties themselves; otherwise, a new row is inserted using every property that is not
         /// database-generated.
         /// </para>
+        /// <para>
+        /// When the identifier property is marked as database-generated, has a setter and can be read back, with the same limits
+        /// as <c>InsertCommand</c>, the command is a PL/SQL block instead of a <c>MERGE</c>: an <c>UPDATE</c> that matches the row in
+        /// the same way, followed by an <c>INSERT</c> that runs only if no row was updated. Executing a block returns -1: the
+        /// identifier is in the output parameter <c>p_0</c>, and the number of rows in the output parameter <c>p_1</c>.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.

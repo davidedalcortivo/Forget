@@ -109,6 +109,11 @@ namespace Forget.Core.Abstractions.Strategies
 
         public abstract SqlTemplate UpsertSqlBuilder<TEntity>() where TEntity : class;
 
+        public virtual SqlTemplate UpdateInsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            return new SqlTemplate();
+        }
+
         public virtual SqlTemplate GetByIdRangeSqlBuilder<TEntity>() where TEntity : class
         {
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
@@ -171,6 +176,11 @@ namespace Forget.Core.Abstractions.Strategies
         }
 
         public abstract SqlTemplate UpsertRangeSqlBuilder<TEntity>() where TEntity : class;
+
+        public virtual SqlTemplate UpdateInsertRangeSqlBuilder<TEntity>() where TEntity : class
+        {
+            return new SqlTemplate();
+        }
 
         public abstract SqlTemplate ExistsSqlBuilder<TEntity>() where TEntity : class;
 

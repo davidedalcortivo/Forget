@@ -20,6 +20,7 @@ namespace Forget.Core.Caching
         public static ImmutableArray<PropertyInfo> InsertProperties { get; }
         public static ImmutableArray<PropertyInfo> UpsertProperties { get; }
         public static ImmutableArray<PropertyInfo> UpsertKeyProperties { get; }
+        public static ImmutableArray<PropertyInfo> GeneratedUpsertKeyProperties { get; }
         public static ImmutableDictionary<string, string> ColumnNamesByPropertyName { get; }
         public static ImmutableDictionary<string, PropertyInfo> PropertiesByPropertyName { get; }
         public static ImmutableDictionary<string, PropertyInfo> PropertiesByColumnName { get; }
@@ -93,6 +94,8 @@ namespace Forget.Core.Caching
 
             if (UpsertKeyProperties.Length == 0)
                 UpsertKeyProperties = [IdProperty];
+
+            GeneratedUpsertKeyProperties = [.. UpsertKeyProperties.Where(x => x.GetCustomAttribute<DatabaseGeneratedAttribute>()?.DatabaseGeneratedOption == DatabaseGeneratedOption.Identity)];
 
             ImmutableDictionary<string, string>.Builder columnNamesByPropertyNameBuilder = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.OrdinalIgnoreCase);
             ImmutableDictionary<string, PropertyInfo>.Builder propertiesByPropertyNameBuilder = ImmutableDictionary.CreateBuilder<string, PropertyInfo>(StringComparer.OrdinalIgnoreCase);

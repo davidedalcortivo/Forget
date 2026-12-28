@@ -131,34 +131,63 @@ namespace Forget.Core.Abstractions.Strategies
             return await connection.ExecuteAsync(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
 
-        protected virtual async Task<int> ExecuteInsertImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, TEntity entity, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        protected virtual async Task<(int, object?)> ExecuteGeneratedIdImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             GeneratedIdSource generatedIdSource = SqlDialectStrategy.GetGeneratedIdSource<TEntity>();
 
             if (generatedIdSource == GeneratedIdSource.ResultSet)
-            {
-                EnsureTransaction(connection, transaction);
+                return await QueryGeneratedIdImplAsync<TEntity>(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
 
-                Type idType = PropertyHelper.ToNullable(EntityInfoCache<TEntity>.IdProperty.PropertyType);
-                List<object?> ids;
+            int rows = await ExecuteImplAsync(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            object? id = generatedIdSource == GeneratedIdSource.OutputParameter ? command.Parameters!.Get<object?>(SqlTranslationContext.GeneratedIdParameterName) : null;
+
+            return (rows, id);
+        }
+
+        protected virtual async Task<(int, object?)> QueryGeneratedIdImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        {
+            EnsureTransaction(connection, transaction);
+
+            PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
+            string idColumnName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName[idProperty.Name];
+            CommandDefinition commandDefinition = new(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken);
+            DbDataReader reader;
+            object? id = null;
+
+            if (sync)
+                reader = (DbDataReader)connection.ExecuteReader(commandDefinition);
+            else
+                reader = await connection.ExecuteReaderAsync(commandDefinition).ConfigureAwait(false);
+
+            try
+            {
+                do
+                {
+                    bool isId = reader.FieldCount == 1 && reader.GetName(0) == idColumnName;
+                    Func<DbDataReader, object>? parser = isId ? reader.GetRowParser(idProperty.PropertyType) : null;
+
+                    while (sync ? reader.Read() : await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        if (parser is not null && !reader.IsDBNull(0))
+                            id = parser(reader);
+                    }
+                }
+                while (sync ? reader.NextResult() : await reader.NextResultAsync(cancellationToken).ConfigureAwait(false));
 
                 if (sync)
-                    ids = connection.Query(idType, command.Sql, command.Parameters, transaction, true, commandTimeout).AsList()!;
+                    reader.Close();
                 else
-                    ids = (await connection.QueryAsync(idType, new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false)).AsList()!;
+                    await reader.CloseAsync().ConfigureAwait(false);
 
-                if (ids.Count > 0)
-                    SetGeneratedId(entity, ids[0]);
-
-                return ids.Count;
+                return (reader.RecordsAffected, id);
             }
-
-            int result = await ExecuteImplAsync(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
-
-            if (generatedIdSource == GeneratedIdSource.OutputParameter)
-                SetGeneratedId(entity, command.Parameters!.Get<object?>(SqlTranslationContext.GeneratedIdParameterName));
-
-            return result;
+            finally
+            {
+                if (sync)
+                    reader.Dispose();
+                else
+                    await reader.DisposeAsync().ConfigureAwait(false);
+            }
         }
 
         protected virtual void SetGeneratedId<TEntity>(TEntity entity, object? id) where TEntity : class
@@ -174,10 +203,23 @@ namespace Forget.Core.Abstractions.Strategies
         {
             EnsureTransaction(connection, transaction);
 
-            int result = 0;
-
             if (commands.Count == 0)
+                return 0;
+
+            return await ExecuteInTransactionImplAsync(connection, sync, async x =>
+            {
+                int result = 0;
+
+                foreach (DbCommandInfo command in commands)
+                    result += await ExecuteImplAsync(connection, sync, command, x, commandTimeout, cancellationToken).ConfigureAwait(false);
+
                 return result;
+            }, transaction, cancellationToken).ConfigureAwait(false);
+        }
+
+        protected virtual async Task<TResult> ExecuteInTransactionImplAsync<TResult>(DbConnection connection, bool sync, Func<DbTransaction, Task<TResult>> execute, DbTransaction? transaction, CancellationToken cancellationToken)
+        {
+            EnsureTransaction(connection, transaction);
 
             bool ownsConnection = connection.State == ConnectionState.Closed;
             bool ownsTransaction = transaction is null;
@@ -204,8 +246,7 @@ namespace Forget.Core.Abstractions.Strategies
 
                 _transaction ??= tempTransaction!;
 
-                foreach (DbCommandInfo command in commands)
-                    result += await ExecuteImplAsync(connection, sync, command, _transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+                TResult result = await execute(_transaction).ConfigureAwait(false);
 
                 if (ownsTransaction)
                 {
@@ -214,6 +255,8 @@ namespace Forget.Core.Abstractions.Strategies
                     else
                         await _transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 }
+
+                return result;
             }
             catch
             {
@@ -252,8 +295,6 @@ namespace Forget.Core.Abstractions.Strategies
                         await connection.CloseAsync().ConfigureAwait(false);
                 }
             }
-
-            return result;
         }
 
         protected virtual async Task<TProperty?> ExecuteScalarImplAsync<TProperty>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken)

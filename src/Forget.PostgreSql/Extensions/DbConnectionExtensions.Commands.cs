@@ -856,6 +856,17 @@ namespace Forget.PostgreSql.Extensions
         /// <see langword="null"/> key is always inserted rather than merged, unless the constraint itself is
         /// defined to treat nulls as not distinct.
         /// </para>
+        /// <para>
+        /// When a property of the key is marked with <c>DatabaseGeneratedOption.Identity</c>, as when no property is marked with
+        /// <see cref="UpsertKeyAttribute"/> and the database generates the identifier, and the key has a value, the command is an
+        /// <c>UPDATE</c> of the row with that key, followed by an <c>INSERT</c> that runs only if there is no such row. An
+        /// entity whose key has no value (zero, empty or <see langword="null"/>) is a new row, and is written with the
+        /// statement described above.
+        /// </para>
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the command also reads back the
+        /// identifier of the row that is inserted or updated, with the same limits as <c>InsertCommand</c>.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.
@@ -1131,6 +1142,13 @@ namespace Forget.PostgreSql.Extensions
         /// <see langword="null"/> key values never conflict with each other, so entities with a
         /// <see langword="null"/> key are always inserted rather than merged, unless the constraint itself is
         /// defined to treat nulls as not distinct.
+        /// </para>
+        /// <para>
+        /// When a property of the key is marked with <c>DatabaseGeneratedOption.Identity</c>, as when no property is marked with
+        /// <see cref="UpsertKeyAttribute"/> and the database generates the identifier, and the key of an entity has a value,
+        /// the commands contain for that entity an <c>UPDATE</c> of the row with that key, followed by an <c>INSERT</c> that
+        /// runs only if there is no such row. This is slower than matching on a natural key. An entity whose key has no value
+        /// (zero, empty or <see langword="null"/>) is a new row, and is written with the statement described above.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">

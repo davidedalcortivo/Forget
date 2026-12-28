@@ -183,12 +183,14 @@ namespace Forget.Tests.Oracle
 
             // Keys the database generates: an identity, a text and a RAW default, and one set by a trigger.
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedInt" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY (START WITH 1000) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL UNIQUE)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedConcurrent" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedLong" ("Number" NUMBER(19) GENERATED ALWAYS AS IDENTITY (START WITH 5000000000) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedText" ("Id" VARCHAR2(40) DEFAULT RAWTOHEX(SYS_GUID()) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedRaw" ("Id" RAW(16) DEFAULT SYS_GUID() PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedByTrigger" ("Id" NUMBER(10) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
             await ExecuteAsync(Connection, """CREATE SEQUENCE "dbo"."GeneratedByTriggerSequence" START WITH 700""");
             await ExecuteAsync(Connection, """CREATE TRIGGER "dbo"."SetGeneratedId" BEFORE INSERT ON "dbo"."GeneratedByTrigger" FOR EACH ROW BEGIN SELECT "dbo"."GeneratedByTriggerSequence".NEXTVAL INTO :NEW."Id" FROM DUAL; END;""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedTypes" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Number" NUMBER(10), "Price" NUMBER(10,2), "Moment" DATE, "Data" BLOB, "Note" CLOB)""");
 
             await ExecuteAsync(Connection, $"CREATE USER \"insert_only\" IDENTIFIED BY \"{Password}\"");
             await ExecuteAsync(Connection, "GRANT CREATE SESSION TO \"insert_only\"");

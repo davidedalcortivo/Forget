@@ -127,4 +127,26 @@ namespace Forget.Tests.Oracle
 
         public string Name { get; set; } = string.Empty;
     }
+
+    [Table("GeneratedTypes", Schema = "dbo")]
+    internal sealed class GeneratedTypesRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public int? Number { get; set; }
+        public decimal? Price { get; set; }
+        public DateTime? Moment { get; set; }
+        public byte[]? Data { get; set; }
+        public string? Note { get; set; }
+    }
+
+    [Table("GeneratedConcurrent", Schema = "dbo")]
+    internal sealed class GeneratedConcurrentRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
 }

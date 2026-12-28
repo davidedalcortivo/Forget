@@ -17,11 +17,13 @@ namespace Forget.Core.Caching
         public static SqlTemplate InsertSql { get; private set; } = null!;
         public static SqlTemplate DeleteSql { get; private set; } = null!;
         public static SqlTemplate UpsertSql { get; private set; } = null!;
+        public static SqlTemplate UpdateInsertSql { get; private set; } = null!;
         public static SqlTemplate GetByIdRangeSql { get; private set; } = null!;
         public static SqlTemplate UpdateRangeSql { get; private set; } = null!;
         public static SqlTemplate InsertRangeSql { get; private set; } = null!;
         public static SqlTemplate DeleteRangeSql { get; private set; } = null!;
         public static SqlTemplate UpsertRangeSql { get; private set; } = null!;
+        public static SqlTemplate UpdateInsertRangeSql { get; private set; } = null!;
         public static SqlTemplate ExistsSql { get; private set; } = null!;
         public static SqlTemplate CountSql { get; private set; } = null!;
         public static SqlTemplate AvgSql { get; private set; } = null!;
@@ -45,11 +47,13 @@ namespace Forget.Core.Caching
                         InsertSql = strategy.InsertSqlBuilder<TEntity>();
                         DeleteSql = strategy.DeleteSqlBuilder<TEntity>();
                         UpsertSql = strategy.UpsertSqlBuilder<TEntity>();
+                        UpdateInsertSql = strategy.UpdateInsertSqlBuilder<TEntity>();
                         GetByIdRangeSql = strategy.GetByIdRangeSqlBuilder<TEntity>();
                         UpdateRangeSql = strategy.UpdateRangeSqlBuilder<TEntity>();
                         InsertRangeSql = strategy.InsertRangeSqlBuilder<TEntity>();
                         DeleteRangeSql = strategy.DeleteRangeSqlBuilder<TEntity>();
                         UpsertRangeSql = strategy.UpsertRangeSqlBuilder<TEntity>();
+                        UpdateInsertRangeSql = strategy.UpdateInsertRangeSqlBuilder<TEntity>();
                         ExistsSql = strategy.ExistsSqlBuilder<TEntity>();
                         CountSql = strategy.CountSqlBuilder<TEntity>();
                         AvgSql = strategy.AvgSqlBuilder<TEntity>();

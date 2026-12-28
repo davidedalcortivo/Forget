@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 
 namespace Forget.Core.Utilities
@@ -114,9 +115,16 @@ namespace Forget.Core.Utilities
             return _integralTypes.Contains(type) || type == typeof(float) || type == typeof(double) || type == typeof(decimal);
         }
 
-        public static Type ToNullable(Type type)
+        public static bool IsAssigned(object? value)
         {
-            return type.IsValueType && Nullable.GetUnderlyingType(type) is null ? typeof(Nullable<>).MakeGenericType(type) : type;
+            return value switch
+            {
+                null => false,
+                string text => text.Length > 0,
+                byte[] bytes => bytes.Length > 0,
+                ValueType => !value.Equals(RuntimeHelpers.GetUninitializedObject(value.GetType())),
+                _ => true
+            };
         }
 
         public static object ConvertTo(Type type, object value)

@@ -1,4 +1,5 @@
 using Dapper;
+using Forget.Core.Models;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Data;
@@ -130,6 +131,50 @@ namespace Forget.Tests.SqlServer
 
     [Table("GeneratedInstead", Schema = "dbo")]
     internal sealed class GeneratedInsteadRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    [Table("GeneratedTypes", Schema = "dbo")]
+    internal sealed class GeneratedTypesRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public int? Number { get; set; }
+        public decimal? Price { get; set; }
+        public DateTime? Moment { get; set; }
+        public bool? Flag { get; set; }
+        public byte[]? Data { get; set; }
+        public string? Note { get; set; }
+    }
+
+    [Table("GeneratedGuidAudited", Schema = "dbo")]
+    internal sealed class GeneratedGuidAuditedRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public Guid Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    [Table("GeneratedSequence", Schema = "dbo")]
+    internal sealed class GeneratedSequenceByNameRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        [UpsertKey]
+        public string Name { get; set; } = string.Empty;
+
+        public int Stock { get; set; }
+    }
+
+    [Table("GeneratedConcurrent", Schema = "dbo")]
+    internal sealed class GeneratedConcurrentRow
     {
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public int Id { get; set; }

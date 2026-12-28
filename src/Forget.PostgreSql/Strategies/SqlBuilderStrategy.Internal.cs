@@ -11,6 +11,11 @@ namespace Forget.PostgreSql.Strategies
 {
     internal sealed partial class SqlBuilderStrategy : BaseSqlBuilderStrategy<SqlDialectStrategy>
     {
+        private string BuildReturningSql<TEntity>() where TEntity : class
+        {
+            return SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.None ? string.Empty : $"{Environment.NewLine}RETURNING {RenderIdColumn<TEntity>()}";
+        }
+
         private SqlTemplate BuildUpsertSql<TEntity>(bool isRange) where TEntity : class
         {
             string tableName = EntityInfoCache<TEntity>.TableName;
@@ -54,6 +59,10 @@ namespace Forget.PostgreSql.Strategies
 
             sqlBuffer.Append(") DO UPDATE SET");
             sqlBuffer.AppendSetColumns<TEntity>(SqlDialectStrategy, upsertProperties, "EXCLUDED", null, "    ");
+
+            if (!isRange)
+                sqlBuffer.Append(BuildReturningSql<TEntity>());
+
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
         }

@@ -40,17 +40,18 @@ namespace Forget.MySql.Strategies
 
         public override SqlTemplate InsertSqlBuilder<TEntity>() where TEntity : class
         {
-            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.None)
-                return BuildInsertSql<TEntity>(string.Empty, string.Empty, string.Empty);
-
-            string terminator = SqlDialectStrategy.Terminator;
-
-            return BuildInsertSql<TEntity>($"DO LAST_INSERT_ID(0){terminator}", string.Empty, $"{terminator}SELECT NULLIF(LAST_INSERT_ID(), 0)");
+            (string preamble, string epilogue) = BuildGeneratedIdSql<TEntity>();
+            return BuildInsertSql<TEntity>(preamble, string.Empty, epilogue);
         }
 
         public override SqlTemplate UpsertSqlBuilder<TEntity>() where TEntity : class
         {
             return BuildUpsertSql<TEntity>(false);
+        }
+
+        public override SqlTemplate UpdateInsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            return BuildUpdateInsertSql<TEntity>(false);
         }
 
         public override SqlTemplate UpdateRangeSqlBuilder<TEntity>() where TEntity : class
@@ -92,6 +93,11 @@ namespace Forget.MySql.Strategies
         public override SqlTemplate UpsertRangeSqlBuilder<TEntity>() where TEntity : class
         {
             return BuildUpsertSql<TEntity>(true);
+        }
+
+        public override SqlTemplate UpdateInsertRangeSqlBuilder<TEntity>() where TEntity : class
+        {
+            return BuildUpdateInsertSql<TEntity>(true);
         }
 
         public override SqlTemplate ExistsSqlBuilder<TEntity>() where TEntity : class

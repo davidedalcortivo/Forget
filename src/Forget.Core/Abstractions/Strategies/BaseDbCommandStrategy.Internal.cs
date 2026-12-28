@@ -51,6 +51,96 @@ namespace Forget.Core.Abstractions.Strategies
             return idList;
         }
 
+        protected virtual bool HasGeneratedUpsertKey<TEntity>(TEntity entity) where TEntity : class
+        {
+            ImmutableArray<PropertyInfo> generatedUpsertKeyProperties = EntityInfoCache<TEntity>.GeneratedUpsertKeyProperties;
+            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
+
+            return generatedUpsertKeyProperties.Length > 0 && generatedUpsertKeyProperties.All(x => PropertyHelper.IsAssigned(propertyGettersByPropertyName.GetValueOrDefault(x.Name)?.Invoke(entity)));
+        }
+
+        protected virtual (TEntity[], TEntity[]) SplitByGeneratedUpsertKey<TEntity>(TEntity[] entities) where TEntity : class
+        {
+            if (EntityInfoCache<TEntity>.GeneratedUpsertKeyProperties.Length == 0)
+                return ([], entities);
+
+            ILookup<bool, TEntity> entitiesByHasKey = entities.ToLookup(HasGeneratedUpsertKey);
+
+            return ([.. entitiesByHasKey[true]], [.. entitiesByHasKey[false]]);
+        }
+
+        protected virtual string RenderUpdateInsertSql<TEntity>(SqlTemplate sqlTemplate, DynamicParameters parameters, TEntity entity, string parameterSuffix, string updateIndentation, string insertIndentation) where TEntity : class
+        {
+            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
+            ImmutableArray<PropertyInfo> upsertProperties = EntityInfoCache<TEntity>.UpsertProperties;
+            ImmutableArray<PropertyInfo> upsertKeyProperties = EntityInfoCache<TEntity>.UpsertKeyProperties;
+            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
+            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
+
+            StringBuilder updateBuffer = new();
+            StringBuilder insertBuffer = new();
+            StringBuilder updateKeyBuffer = new();
+            StringBuilder insertKeyBuffer = new();
+
+            for (int i = 0; i < upsertProperties.Length; i++)
+            {
+                string propertyName = upsertProperties[i].Name;
+                string parameterName = $"{propertyName}{parameterSuffix}";
+                object? parameterValue = propertyGettersByPropertyName[propertyName](entity);
+
+                updateBuffer.Append(updateIndentation);
+                updateBuffer.Append(SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[propertyName]));
+                updateBuffer.Append(" = ");
+                updateBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue);
+                updateBuffer.AppendSeparator(i, upsertProperties.Length, false);
+            }
+
+            for (int i = 0; i < insertProperties.Length; i++)
+            {
+                string propertyName = insertProperties[i].Name;
+                string parameterName = $"{propertyName}{parameterSuffix}";
+                object? parameterValue = propertyGettersByPropertyName[propertyName](entity);
+
+                insertBuffer.Append(insertIndentation);
+                insertBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue);
+                insertBuffer.AppendSeparator(i, insertProperties.Length, false);
+            }
+
+            for (int i = 0; i < upsertKeyProperties.Length; i++)
+            {
+                string propertyName = upsertKeyProperties[i].Name;
+                string parameterName = $"{propertyName}{parameterSuffix}";
+                object? parameterValue = propertyGettersByPropertyName[propertyName](entity);
+
+                string column = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[propertyName]);
+                string parameter = SqlDialectStrategy.RenderParameter(parameterName);
+
+                updateKeyBuffer.AppendNullSafeEquals(column, parameter, i, updateIndentation);
+                insertKeyBuffer.AppendNullSafeEquals(column, parameter, i, "        ");
+                parameters.Add(parameterName, parameterValue);
+            }
+
+            return sqlTemplate.Render(updateBuffer, updateKeyBuffer, insertBuffer, insertKeyBuffer, updateBuffer);
+        }
+
+        protected virtual List<DbCommandInfo> BuildUpdateInsertRangeCommands<TEntity>(SqlTemplate sqlTemplate, TEntity[] entities, int batchSize) where TEntity : class
+        {
+            return BuildRangeCommands(entities.Length, batchSize, 0, (start, end, parameters) =>
+            {
+                StringBuilder sqlBuffer = new();
+
+                for (int j = start; j < end; j++)
+                {
+                    sqlBuffer.Append(RenderUpdateInsertSql(sqlTemplate, parameters, entities[j], $"_{j}", "    ", "    "));
+
+                    if (j < end - 1)
+                        sqlBuffer.AppendLine();
+                }
+
+                return sqlBuffer.ToString();
+            }, string.Empty, string.Empty);
+        }
+
         protected virtual void AddGeneratedIdParameter(DynamicParameters parameters, Type idType)
         {
             (DbType dbType, int? size) = idType switch

@@ -130,7 +130,10 @@ namespace Forget.Core.Abstractions.Strategies
         public virtual async Task<int> InsertImplAsync<TEntity>(DbConnection connection, bool sync, TEntity entity, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             DbCommandInfo command = dbCommandStrategy.InsertCommand(connection, entity);
-            return await ExecuteInsertImplAsync(connection, sync, command, entity, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            (int rows, object? id) = await ExecuteGeneratedIdImplAsync<TEntity>(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            SetGeneratedId(entity, id);
+
+            return rows;
         }
 
         public virtual async Task<int> DeleteImplAsync<TEntity>(DbConnection connection, bool sync, TEntity entity, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
@@ -166,7 +169,10 @@ namespace Forget.Core.Abstractions.Strategies
         public virtual async Task<int> UpsertImplAsync<TEntity>(DbConnection connection, bool sync, TEntity entity, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             DbCommandInfo command = dbCommandStrategy.UpsertCommand(connection, entity);
-            return await ExecuteImplAsync(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            (int rows, object? id) = await ExecuteGeneratedIdImplAsync<TEntity>(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            SetGeneratedId(entity, id);
+
+            return rows;
         }
 
         public virtual async Task<IReadOnlyList<TEntity>> GetByIdRangeImplAsync<TEntity>(DbConnection connection, bool sync, IEnumerable ids, int batchSize, int chunkSize, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class

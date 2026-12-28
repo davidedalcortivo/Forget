@@ -136,7 +136,11 @@ namespace Forget.Tests.SqlServer
                 "VALUES (",
                 "<<VALUES>>",
                 ");",
-                "SELECT [Id] FROM @p_0;"), sql);
+                "",
+                "SELECT",
+                "    [Id]",
+                "FROM",
+                "    @p_0;"), sql);
         }
 
         [Fact]
@@ -174,6 +178,66 @@ namespace Forget.Tests.SqlServer
                 "<<VALUES>>",
                 "    );",
                 "END"), sql);
+        }
+
+        [Fact]
+        public void Upsert_WithANumericGeneratedKey_ReadsItIntoAParameter()
+        {
+            string sql = _strategy.UpsertSqlBuilder<UpsertProduct>().Render("<<SET>>", "<<KEY>>", "<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "UPDATE [dbo].[UpsertProduct]",
+                "WITH (UPDLOCK, HOLDLOCK)",
+                "SET",
+                "    @p_0 = [Id],",
+                "<<SET>>",
+                "WHERE",
+                "<<KEY>>;",
+                "",
+                "IF @@ROWCOUNT = 0",
+                "BEGIN",
+                "    INSERT INTO [dbo].[UpsertProduct] (",
+                "        [Sku],",
+                "        [Name],",
+                "        [Stock]",
+                "    )",
+                "    VALUES (",
+                "<<VALUES>>",
+                "    );",
+                "    SET @p_0 = SCOPE_IDENTITY();",
+                "END"), sql);
+        }
+
+        [Fact]
+        public void Upsert_WithAnyOtherGeneratedKey_ReadsItThroughATableVariable()
+        {
+            string sql = _strategy.UpsertSqlBuilder<GeneratedGuidRow>().Render("<<SET>>", "<<KEY>>", "<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "DECLARE @p_0 TABLE ([Id] SQL_VARIANT);",
+                "UPDATE [dbo].[GeneratedGuid]",
+                "WITH (UPDLOCK, HOLDLOCK)",
+                "SET",
+                "<<SET>>",
+                "OUTPUT INSERTED.[Id] INTO @p_0",
+                "WHERE",
+                "<<KEY>>;",
+                "",
+                "IF @@ROWCOUNT = 0",
+                "BEGIN",
+                "    INSERT INTO [dbo].[GeneratedGuid] (",
+                "        [Name]",
+                "    )",
+                "    OUTPUT INSERTED.[Id] INTO @p_0",
+                "    VALUES (",
+                "<<VALUES>>",
+                "    );",
+                "END",
+                "",
+                "SELECT",
+                "    [Id]",
+                "FROM",
+                "    @p_0;"), sql);
         }
 
         [Fact]

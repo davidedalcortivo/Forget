@@ -9,10 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `Insert` and `InsertAsync` read back the key the database generated and set it on the entity, when the key is marked with
-  `[DatabaseGenerated]` and has a setter. An entity whose key is not marked is inserted exactly as before. The key can't be
-  read back, and the entity keeps the value it had, on MySQL when it is not an `AUTO_INCREMENT` number, on Oracle when
-  the property is not a number, a `string` or a `byte[]`, and on SQL Server when it is a number that comes from a sequence.
+- `Insert` and `Upsert`, with their `Async` versions, read back the key the database generated and set it on the entity,
+  when the key is marked with `[DatabaseGenerated]` and has a setter. After an `Upsert` it is the key of the row that was
+  inserted or updated. An entity whose key is not marked is written exactly as before. The key can't be read back, and
+  the entity keeps the value it had, on MySQL when it is not an `AUTO_INCREMENT` number, on Oracle when the property is not
+  a number, a `string` or a `byte[]`, and on SQL Server when it is a number that comes from a sequence.
 - Every package now contains a build for .NET 10 next to the one for .NET 8, and NuGet picks the right one. A project
   that targets .NET 8 or .NET 9 uses the .NET 8 build, with the same drivers as before.
 
@@ -34,8 +35,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `Insert` of an entity with a generated key needs the right to read the table, not only to insert into it, on Oracle and
   PostgreSQL, and on SQL Server when the key is not a number. A database user who can only insert gets an error from
   `Insert` and can call `InsertRange([entity])`, which doesn't read the key back.
-- `InsertCommand` returns the statement that `Insert` runs, so for an entity with a generated key it also contains the part
-  that reads the key back.
+- `InsertCommand` and `UpsertCommand` return the statement that `Insert` and `Upsert` run, so for an entity with a
+  generated key it also contains the part that reads the key back. On Oracle, `UpsertCommand` then returns a PL/SQL
+  block instead of a `MERGE`: executing it returns -1, and the number of rows is in the output parameter `p_1`.
+
+### Fixed
+
+- `Upsert` and `UpsertRange` on MySQL and PostgreSQL inserted a second row instead of updating the one that existed, when
+  the entity had no `[UpsertKey]` and its key was marked with `[DatabaseGenerated(DatabaseGeneratedOption.Identity)]`. Now
+  a row whose key exists is updated, and any other one is inserted, as on Oracle and SQL Server. On MySQL, if the row
+  with that key exists and the entity has a value that another row already has in a `UNIQUE` index, the call now fails
+  with error 1062, as on the other providers. Before, it changed the other row. Also on MySQL, a row updated by its key
+  counts as 1 row, because it is a plain `UPDATE`, and not as the 2 that MySQL returns for `ON DUPLICATE KEY UPDATE`.
 
 ## [2.5.0] - 2026-12-28
 

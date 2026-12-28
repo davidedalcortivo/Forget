@@ -72,18 +72,17 @@ namespace Forget.PostgreSql.Strategies
 
         public override SqlTemplate InsertSqlBuilder<TEntity>() where TEntity : class
         {
-            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.None)
-                return BuildInsertSql<TEntity>(string.Empty, string.Empty, string.Empty);
-
-            string idName = EntityInfoCache<TEntity>.IdProperty.Name;
-            string idColumn = SqlDialectStrategy.RenderIdentifier(EntityInfoCache<TEntity>.ColumnNamesByPropertyName[idName]);
-
-            return BuildInsertSql<TEntity>(string.Empty, string.Empty, $"{Environment.NewLine}RETURNING {idColumn}");
+            return BuildInsertSql<TEntity>(string.Empty, string.Empty, BuildReturningSql<TEntity>());
         }
 
         public override SqlTemplate UpsertSqlBuilder<TEntity>() where TEntity : class
         {
             return BuildUpsertSql<TEntity>(false);
+        }
+
+        public override SqlTemplate UpdateInsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            return BuildUpdateInsertSql<TEntity>(string.Empty, BuildReturningSql<TEntity>(), string.Empty);
         }
 
         public override SqlTemplate UpdateRangeSqlBuilder<TEntity>() where TEntity : class
@@ -134,6 +133,11 @@ namespace Forget.PostgreSql.Strategies
         public override SqlTemplate UpsertRangeSqlBuilder<TEntity>() where TEntity : class
         {
             return BuildUpsertSql<TEntity>(true);
+        }
+
+        public override SqlTemplate UpdateInsertRangeSqlBuilder<TEntity>() where TEntity : class
+        {
+            return BuildUpdateInsertSql<TEntity>(string.Empty, string.Empty, string.Empty);
         }
 
         public override SqlTemplate ExistsSqlBuilder<TEntity>() where TEntity : class

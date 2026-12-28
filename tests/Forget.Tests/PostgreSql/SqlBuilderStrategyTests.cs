@@ -174,6 +174,97 @@ namespace Forget.Tests.PostgreSql
         }
 
         [Fact]
+        public void Upsert_WithAGeneratedKey_ReturnsItsColumn()
+        {
+            string sql = _strategy.UpsertSqlBuilder<UpsertProduct>().Render("<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "INSERT INTO \"dbo\".\"UpsertProduct\" (",
+                "    \"Sku\",",
+                "    \"Name\",",
+                "    \"Stock\"",
+                ")",
+                "VALUES (",
+                "<<VALUES>>",
+                ")",
+                "ON CONFLICT (\"Sku\") DO UPDATE SET",
+                "    \"Name\" = EXCLUDED.\"Name\",",
+                "    \"Stock\" = EXCLUDED.\"Stock\"",
+                "RETURNING \"Id\";"), sql);
+        }
+
+        [Fact]
+        public void UpsertRange_OnAGeneratedKeyWithoutAValue_IsTheNativeStatement()
+        {
+            string sql = _strategy.UpsertRangeSqlBuilder<GeneratedIntRow>().Render("<<ROWS>>");
+
+            Assert.Equal(Golden(
+                "INSERT INTO \"dbo\".\"GeneratedInt\" (",
+                "    \"Name\"",
+                ")",
+                "VALUES",
+                "<<ROWS>>",
+                "ON CONFLICT (\"Id\") DO UPDATE SET",
+                "    \"Name\" = EXCLUDED.\"Name\";"), sql);
+        }
+
+        [Fact]
+        public void UpdateInsert_UpdatesThenInsertsIfTheRowDoesNotExist()
+        {
+            string sql = _strategy.UpdateInsertSqlBuilder<GeneratedIntRow>().Render("<<SET>>", "<<KEY>>", "<<VALUES>>", "<<KEY>>", "<<SET>>");
+
+            Assert.Equal(Golden(
+                "UPDATE \"dbo\".\"GeneratedInt\"",
+                "SET",
+                "<<SET>>",
+                "WHERE",
+                "<<KEY>>",
+                "RETURNING \"Id\";",
+                "",
+                "INSERT INTO \"dbo\".\"GeneratedInt\" (",
+                "    \"Name\"",
+                ")",
+                "SELECT",
+                "<<VALUES>>",
+                "WHERE NOT EXISTS (",
+                "    SELECT",
+                "        1",
+                "    FROM",
+                "        \"dbo\".\"GeneratedInt\"",
+                "    WHERE",
+                "<<KEY>>",
+                ")",
+                "RETURNING \"Id\";"), sql);
+        }
+
+        [Fact]
+        public void UpdateInsertRange_UpdatesThenInsertsIfTheRowDoesNotExist()
+        {
+            string sql = _strategy.UpdateInsertRangeSqlBuilder<GeneratedIntRow>().Render("<<SET>>", "<<KEY>>", "<<VALUES>>", "<<KEY>>", "<<SET>>");
+
+            Assert.Equal(Golden(
+                "UPDATE \"dbo\".\"GeneratedInt\"",
+                "SET",
+                "<<SET>>",
+                "WHERE",
+                "<<KEY>>;",
+                "",
+                "INSERT INTO \"dbo\".\"GeneratedInt\" (",
+                "    \"Name\"",
+                ")",
+                "SELECT",
+                "<<VALUES>>",
+                "WHERE NOT EXISTS (",
+                "    SELECT",
+                "        1",
+                "    FROM",
+                "        \"dbo\".\"GeneratedInt\"",
+                "    WHERE",
+                "<<KEY>>",
+                ");"), sql);
+        }
+
+        [Fact]
         public void GetByIdRange_FiltersWithEqualsAny()
         {
             string sql = _strategy.GetByIdRangeSqlBuilder<Widget>().Render("<<IDS>>");

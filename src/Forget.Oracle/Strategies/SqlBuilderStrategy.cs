@@ -255,15 +255,64 @@ namespace Forget.Oracle.Strategies
             if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.None)
                 return BuildInsertSql<TEntity>(string.Empty, string.Empty, string.Empty);
 
-            string idName = EntityInfoCache<TEntity>.IdProperty.Name;
-            string idColumn = SqlDialectStrategy.RenderIdentifier(EntityInfoCache<TEntity>.ColumnNamesByPropertyName[idName]);
-
-            return BuildInsertSql<TEntity>(string.Empty, string.Empty, $"{Environment.NewLine}RETURNING {idColumn} INTO {SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName)}");
+            return BuildInsertSql<TEntity>(string.Empty, string.Empty, $"{Environment.NewLine}RETURNING {RenderIdColumn<TEntity>()} INTO {SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName)}");
         }
 
         public override SqlTemplate UpsertSqlBuilder<TEntity>() where TEntity : class
         {
-            return BuildUpsertSql<TEntity>(false, false);
+            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.None)
+                return BuildUpsertSql<TEntity>(false, false);
+
+            string tableName = EntityInfoCache<TEntity>.TableName;
+            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
+            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
+
+            string table = SqlDialectStrategy.RenderTable(schemaName, tableName);
+            string idColumn = RenderIdColumn<TEntity>();
+            string idParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName);
+            string rowsParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.AffectedRowsParameterName);
+
+            StringBuilder sqlBuffer = new();
+
+            sqlBuffer.AppendLine("BEGIN");
+            sqlBuffer.Append("    UPDATE ");
+            sqlBuffer.AppendLine(table);
+            sqlBuffer.AppendLine("    SET");
+            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.AppendLine("    WHERE");
+            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.Append("    RETURNING MAX(");
+            sqlBuffer.Append(idColumn);
+            sqlBuffer.Append(") INTO ");
+            sqlBuffer.Append(idParameter);
+            sqlBuffer.AppendLine(";");
+            sqlBuffer.Append("    ");
+            sqlBuffer.Append(rowsParameter);
+            sqlBuffer.AppendLine(" := SQL%ROWCOUNT;");
+            sqlBuffer.AppendLine();
+            sqlBuffer.AppendLine("    IF SQL%ROWCOUNT = 0 THEN");
+            sqlBuffer.Append("        INSERT INTO ");
+            sqlBuffer.Append(table);
+            sqlBuffer.Append(" (");
+            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, null, "            ", false, false);
+            sqlBuffer.AppendLine();
+            sqlBuffer.AppendLine("        )");
+            sqlBuffer.AppendLine("        VALUES (");
+            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.AppendLine("        )");
+            sqlBuffer.Append("        RETURNING ");
+            sqlBuffer.Append(idColumn);
+            sqlBuffer.Append(" INTO ");
+            sqlBuffer.Append(idParameter);
+            sqlBuffer.AppendLine(";");
+            sqlBuffer.Append("        ");
+            sqlBuffer.Append(rowsParameter);
+            sqlBuffer.AppendLine(" := SQL%ROWCOUNT;");
+            sqlBuffer.AppendLine("    END IF;");
+            sqlBuffer.Append("END;");
+            sqlBuffer.Append(SqlDialectStrategy.Terminator);
+
+            return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
         }
 
         public override SqlTemplate UpdateRangeSqlBuilder<TEntity>() where TEntity : class

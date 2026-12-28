@@ -864,6 +864,10 @@ namespace Forget.SqlServer.Extensions
         /// method provides this by wrapping the command in a transaction it manages; code that executes this
         /// command directly is responsible for doing the same.
         /// </para>
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the command also reads back the
+        /// identifier of the row that is inserted or updated, with the same limits as <c>InsertCommand</c>.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.

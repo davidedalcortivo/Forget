@@ -892,8 +892,8 @@ namespace Forget.SqlServer.Extensions
         /// the <c>UPDATE</c> portion updates the same set of properties, except the identifier and
         /// any property marked <see cref="UpsertKeyAttribute"/>.
         /// <para>
-        /// Unlike this library's other providers, this executes two separate statements rather than a single atomic
-        /// one: an <c>UPDATE</c> that matches an existing row using the properties marked with
+        /// This executes two separate statements rather than a single atomic one: an <c>UPDATE</c> that matches an
+        /// existing row using the properties marked with
         /// <see cref="UpsertKeyAttribute"/> (or the entity's identifier, if none are
         /// marked), treating two <see langword="null"/> values in a key property as equal, followed by an
         /// <c>INSERT</c> that runs only if the <c>UPDATE</c> affected no rows. On a match, every property is
@@ -907,6 +907,10 @@ namespace Forget.SqlServer.Extensions
         /// out of this, making it the caller's responsibility instead. If <paramref name="connection"/> is closed
         /// when this method is called and it owns the transaction, it also opens and closes the connection for the
         /// duration of the operation.
+        /// </para>
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the identifier of the row that was
+        /// inserted or updated is read back and set on <paramref name="entity"/>, with the same limits as <c>Insert</c>.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
@@ -1244,9 +1248,8 @@ namespace Forget.SqlServer.Extensions
         /// the <c>UPDATE</c> portion updates the same set of properties, except the identifier and
         /// any property marked <see cref="UpsertKeyAttribute"/>.
         /// <para>
-        /// Unlike this library's other providers, each round trip executes two separate statements rather than a
-        /// single atomic one: an <c>UPDATE ... FROM</c> that joins the target table to a <c>VALUES</c>-derived
-        /// source table, matching rows using the properties marked with
+        /// Each round trip executes two separate statements rather than a single atomic one: an <c>UPDATE ... FROM</c>
+        /// that joins the target table to a <c>VALUES</c>-derived source table, matching rows using the properties marked with
         /// <see cref="UpsertKeyAttribute"/> (or the entity's identifier, if none are
         /// marked), treating two <see langword="null"/> values in a key property as equal, followed by an
         /// <c>INSERT ... WHERE NOT EXISTS</c> that inserts only the entities with no matching row. On a match,

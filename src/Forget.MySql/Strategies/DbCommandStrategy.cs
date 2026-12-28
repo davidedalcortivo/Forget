@@ -21,11 +21,18 @@ namespace Forget.MySql.Strategies
         {
             ArgumentNullException.ThrowIfNull(entity);
 
+            DynamicParameters parameters = new();
+
+            if (HasGeneratedUpsertKey(entity))
+            {
+                string updateInsertSql = RenderUpdateInsertSql(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertSql, parameters, entity, string.Empty, "    ", "    ");
+                return new(updateInsertSql, parameters);
+            }
+
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
             ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
 
             StringBuilder sqlBuffer = new();
-            DynamicParameters parameters = new();
 
             for (int i = 0; i < insertProperties.Length; i++)
             {
@@ -85,20 +92,25 @@ namespace Forget.MySql.Strategies
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
             SqlTemplate upsertRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertRangeSql;
 
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (start, end, parameters) =>
+            (TEntity[] keyedEntities, TEntity[] otherEntities) = SplitByGeneratedUpsertKey(entityArray);
+            List<DbCommandInfo> commands = BuildUpdateInsertRangeCommands(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertRangeSql, keyedEntities, batchSize);
+
+            commands.AddRange(BuildRangeCommands(otherEntities.Length, batchSize, 0, (start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
                 for (int j = start; j < end; j++)
                 {
                     sqlBuffer.Append("    (");
-                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, entityArray[j], j);
+                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, otherEntities[j], j);
                     sqlBuffer.Append(')');
                     sqlBuffer.AppendSeparator(j, end, false);
                 }
 
                 return upsertRangeSql.Render(sqlBuffer);
-            }, string.Empty, string.Empty);
+            }, string.Empty, string.Empty));
+
+            return commands;
         }
     }
 }

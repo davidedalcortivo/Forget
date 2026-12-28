@@ -987,6 +987,17 @@ namespace Forget.MySql.Extensions
         /// row's key. For this method to update rather than duplicate an existing row, the columns you intend to
         /// match on must already be covered by a <c>UNIQUE</c> or primary key constraint in the database.
         /// </para>
+        /// <para>
+        /// When a property of the key is marked with <c>DatabaseGeneratedOption.Identity</c>, as when no property is marked with
+        /// <see cref="UpsertKeyAttribute"/> and the database generates the identifier, and the key has a value, this executes an
+        /// <c>UPDATE</c> of the row with that key, followed by an <c>INSERT</c> that runs only if there is no such row. An
+        /// entity whose key has no value (zero, empty or <see langword="null"/>) is a new row, and is written with the
+        /// statement described above.
+        /// </para>
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the identifier of the row that was
+        /// inserted or updated is read back and set on <paramref name="entity"/>, with the same limits as <c>Insert</c>.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.
@@ -1346,6 +1357,13 @@ namespace Forget.MySql.Extensions
         /// opts out of this; committing or rolling back is then the caller's responsibility.
         /// If <paramref name="connection"/> is closed when this method is called and it owns the transaction,
         /// it also opens and closes the connection for the duration of the operation.
+        /// </para>
+        /// <para>
+        /// When a property of the key is marked with <c>DatabaseGeneratedOption.Identity</c>, as when no property is marked with
+        /// <see cref="UpsertKeyAttribute"/> and the database generates the identifier, and the key of an entity has a value,
+        /// this executes for that entity an <c>UPDATE</c> of the row with that key, followed by an <c>INSERT</c> that
+        /// runs only if there is no such row. This is slower than matching on a natural key. An entity whose key has no value
+        /// (zero, empty or <see langword="null"/>) is a new row, and is written with the statement described above.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">

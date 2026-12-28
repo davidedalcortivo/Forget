@@ -11,6 +11,7 @@ namespace Forget.Core.Models
     internal sealed partial class SqlTranslationContext
     {
         public const string GeneratedIdParameterName = $"{_parameterPrefix}_0";
+        public const string AffectedRowsParameterName = $"{_parameterPrefix}_1";
 
         private const string _parameterPrefix = "p";
         private readonly Stack<StringBuilder> _stack;

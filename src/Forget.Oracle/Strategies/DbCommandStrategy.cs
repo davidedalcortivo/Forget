@@ -4,6 +4,7 @@ using Forget.Core.Caching;
 using Forget.Core.Models;
 using Forget.Core.Utilities;
 using System.Collections.Immutable;
+using System.Data;
 using System.Data.Common;
 using System.Reflection;
 using System.Text;
@@ -21,12 +22,22 @@ namespace Forget.Oracle.Strategies
         {
             ArgumentNullException.ThrowIfNull(entity);
 
+            DynamicParameters parameters = new();
+
+            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.OutputParameter)
+            {
+                AddGeneratedIdParameter(parameters, EntityInfoCache<TEntity>.IdProperty.PropertyType);
+                parameters.Add(SqlTranslationContext.AffectedRowsParameterName, null, DbType.Int32, ParameterDirection.Output);
+
+                string updateInsertSql = RenderUpdateInsertSql(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertSql, parameters, entity, string.Empty, "        ", "            ");
+                return new(updateInsertSql, parameters);
+            }
+
             ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
             ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
             ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
 
             StringBuilder sqlBuffer = new();
-            DynamicParameters parameters = new();
 
             for (int i = 0; i < properties.Length; i++)
             {

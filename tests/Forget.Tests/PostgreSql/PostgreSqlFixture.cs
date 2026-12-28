@@ -115,6 +115,7 @@ namespace Forget.Tests.PostgreSql
 
                 -- Keys the database generates: an identity, a uuid, one set by a trigger, and a trigger that skips the row.
                 CREATE TABLE dbo."GeneratedInt" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY (START WITH 1000) PRIMARY KEY, "Name" TEXT NOT NULL UNIQUE);
+                CREATE TABLE dbo."GeneratedConcurrent" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Name" TEXT NOT NULL);
                 CREATE TABLE dbo."GeneratedLong" ("Number" BIGINT GENERATED ALWAYS AS IDENTITY (START WITH 5000000000) PRIMARY KEY, "Name" TEXT NOT NULL);
                 CREATE TABLE dbo."GeneratedUuid" ("Id" UUID DEFAULT gen_random_uuid() PRIMARY KEY, "Name" TEXT NOT NULL);
                 CREATE TABLE dbo."GeneratedByTrigger" ("Id" INTEGER PRIMARY KEY, "Name" TEXT NOT NULL);
@@ -124,6 +125,9 @@ namespace Forget.Tests.PostgreSql
                 CREATE TABLE dbo."GeneratedSkipped" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Name" TEXT NOT NULL);
                 CREATE FUNCTION dbo.skip_row() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
                 CREATE TRIGGER skip_row BEFORE INSERT ON dbo."GeneratedSkipped" FOR EACH ROW EXECUTE FUNCTION dbo.skip_row();
+                CREATE TABLE dbo."GeneratedUnchanged" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Name" TEXT NOT NULL);
+                CREATE TRIGGER skip_unchanged BEFORE UPDATE ON dbo."GeneratedUnchanged" FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();
+                CREATE TABLE dbo."GeneratedTypes" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Number" INTEGER, "Price" NUMERIC(10,2), "Moment" TIMESTAMP, "Flag" BOOLEAN, "Data" BYTEA, "Note" TEXT);
 
                 CREATE ROLE insert_only;
                 GRANT USAGE ON SCHEMA dbo TO insert_only;
