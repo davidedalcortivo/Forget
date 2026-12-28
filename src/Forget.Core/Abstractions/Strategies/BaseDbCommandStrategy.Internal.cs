@@ -125,13 +125,13 @@ namespace Forget.Core.Abstractions.Strategies
 
         protected virtual List<DbCommandInfo> BuildUpdateInsertRangeCommands<TEntity>(SqlTemplate sqlTemplate, TEntity[] entities, int batchSize) where TEntity : class
         {
-            return BuildRangeCommands(entities.Length, batchSize, 0, (start, end, parameters) =>
+            return BuildRangeCommands(entities.Length, batchSize, 0, (batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
                 for (int j = start; j < end; j++)
                 {
-                    sqlBuffer.Append(RenderUpdateInsertSql(sqlTemplate, parameters, entities[j], $"_{j}", "    ", "    "));
+                    sqlBuffer.Append(RenderUpdateInsertSql(sqlTemplate, parameters, entities[j], $"_{j - batchStart}", "    ", "    "));
 
                     if (j < end - 1)
                         sqlBuffer.AppendLine();
@@ -306,7 +306,12 @@ namespace Forget.Core.Abstractions.Strategies
             }, batchSize, chunkSize, idProperty, useUnion);
         }
 
-        protected virtual List<DbCommandInfo> BuildRangeCommands(int count, int batchSize, int chunkSize, Func<int, int, DynamicParameters, string> renderChunk, string chunkSeparator, string batchTerminator)
+        protected virtual DynamicParameters CreateRangeParameters()
+        {
+            return new();
+        }
+
+        protected virtual List<DbCommandInfo> BuildRangeCommands(int count, int batchSize, int chunkSize, Func<int, int, int, DynamicParameters, string> renderChunk, string chunkSeparator, string batchTerminator)
         {
             if (count == 0)
                 return [];
@@ -316,7 +321,7 @@ namespace Forget.Core.Abstractions.Strategies
 
             List<DbCommandInfo> commands = new((count + batchSize - 1) / batchSize);
             StringBuilder batchBuffer = new();
-            DynamicParameters parameters = new();
+            DynamicParameters parameters = CreateRangeParameters();
             int _batchSize = batchSize;
             int s = 0;
 
@@ -327,7 +332,7 @@ namespace Forget.Core.Abstractions.Strategies
 
                 int end = Math.Min(i + _batchSize, count);
 
-                batchBuffer.Append(renderChunk(i, end, parameters));
+                batchBuffer.Append(renderChunk(i - s, i, end, parameters));
                 s += end - i;
 
                 if (s >= batchSize || end >= count)
@@ -335,7 +340,7 @@ namespace Forget.Core.Abstractions.Strategies
                     batchBuffer.Append(batchTerminator);
                     commands.Add(new(batchBuffer.ToString(), parameters));
                     batchBuffer.Clear();
-                    parameters = new();
+                    parameters = CreateRangeParameters();
                     s = 0;
                 }
                 else
@@ -352,8 +357,11 @@ namespace Forget.Core.Abstractions.Strategies
             string chunkSeparator = useUnion ? $"{Environment.NewLine}UNION ALL{Environment.NewLine}" : $"{SqlDialectStrategy.Terminator}{Environment.NewLine}";
             int j = 0;
 
-            return BuildRangeCommands(idCount, batchSize, chunkSize, (start, end, parameters) =>
+            return BuildRangeCommands(idCount, batchSize, chunkSize, (batchStart, start, end, parameters) =>
             {
+                if (start == batchStart)
+                    j = 0;
+
                 string parameterName = $"{idProperty.Name}Array_{j}_";
                 parameters.Add(parameterName, createIdArray(start, end));
                 j++;

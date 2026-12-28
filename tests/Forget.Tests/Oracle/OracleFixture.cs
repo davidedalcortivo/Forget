@@ -74,6 +74,14 @@ namespace Forget.Tests.Oracle
                 """);
 
             await ExecuteAsync(Connection, """
+                CREATE TABLE "FlagRow" (
+                    "Id" NUMBER(10) PRIMARY KEY,
+                    "IsActive" NUMBER(1) NOT NULL,
+                    "IsVisible" NUMBER(1) NULL
+                )
+                """);
+
+            await ExecuteAsync(Connection, """
                 CREATE TABLE "UpsertProduct" (
                     "Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                     "Sku" VARCHAR2(50) NOT NULL UNIQUE,

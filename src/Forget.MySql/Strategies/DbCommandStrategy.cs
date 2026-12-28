@@ -60,14 +60,14 @@ namespace Forget.MySql.Strategies
             ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
             SqlTemplate updateRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql;
 
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
                 for (int j = start; j < end; j++)
                 {
                     sqlBuffer.Append("    SELECT ");
-                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, properties, entityArray[j], j);
+                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, properties, entityArray[j], j - batchStart);
 
                     if (j < end - 1)
                     {
@@ -95,14 +95,14 @@ namespace Forget.MySql.Strategies
             (TEntity[] keyedEntities, TEntity[] otherEntities) = SplitByGeneratedUpsertKey(entityArray);
             List<DbCommandInfo> commands = BuildUpdateInsertRangeCommands(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertRangeSql, keyedEntities, batchSize);
 
-            commands.AddRange(BuildRangeCommands(otherEntities.Length, batchSize, 0, (start, end, parameters) =>
+            commands.AddRange(BuildRangeCommands(otherEntities.Length, batchSize, 0, (batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
                 for (int j = start; j < end; j++)
                 {
                     sqlBuffer.Append("    (");
-                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, otherEntities[j], j);
+                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, otherEntities[j], j - batchStart);
                     sqlBuffer.Append(')');
                     sqlBuffer.AppendSeparator(j, end, false);
                 }

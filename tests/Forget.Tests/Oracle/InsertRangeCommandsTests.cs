@@ -70,6 +70,7 @@ namespace Forget.Tests.Oracle
             IReadOnlyList<DbCommandInfo> commands = connection.InsertRangeCommands(widgets, batchSize: 2);
 
             Assert.Equal(2, commands.Count);
+            Assert.All(commands, x => Assert.IsType<IndexedDynamicParameters>(x.Parameters));
 
             Assert.Equal(Golden(
                 "INSERT INTO \"dbo\".\"Widget\" (",
@@ -107,15 +108,15 @@ namespace Forget.Tests.Oracle
                 "    \"IsActive\",",
                 "    \"Price\"",
                 ")",
-                Row(2)), commands[1].Sql);
+                Row(0)), commands[1].Sql);
 
             DynamicParameters batch1 = commands[1].Parameters!;
-            Assert.Equal(3, batch1.Get<int>("Id_2"));
-            Assert.Equal("C", batch1.Get<string>("Name_2"));
-            Assert.Equal("c-nick", batch1.Get<string>("Nickname_2"));
-            Assert.Equal(7, batch1.Get<int>("Quantity_2"));
-            Assert.Equal(1, batch1.Get<int>("IsActive_2"));
-            Assert.Equal(29.99m, batch1.Get<decimal>("Price_2"));
+            Assert.Equal(3, batch1.Get<int>("Id_0"));
+            Assert.Equal("C", batch1.Get<string>("Name_0"));
+            Assert.Equal("c-nick", batch1.Get<string>("Nickname_0"));
+            Assert.Equal(7, batch1.Get<int>("Quantity_0"));
+            Assert.Equal(1, batch1.Get<int>("IsActive_0"));
+            Assert.Equal(29.99m, batch1.Get<decimal>("Price_0"));
         }
 
         [Fact]

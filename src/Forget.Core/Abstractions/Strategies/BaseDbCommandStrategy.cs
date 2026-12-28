@@ -292,14 +292,14 @@ namespace Forget.Core.Abstractions.Strategies
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
             SqlTemplate insertRangeSql = SqlBuilderCache<TEntity, TStrategy>.InsertRangeSql;
 
-            return BuildRangeCommands(entityArray.Length, batchSize, chunkSize, (start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, chunkSize, (batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
                 for (int j = start; j < end; j++)
                 {
                     sqlBuffer.Append("    (");
-                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, entityArray[j], j);
+                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, entityArray[j], j - batchStart);
                     sqlBuffer.Append(')');
                     sqlBuffer.AppendSeparator(j, end, false);
                 }

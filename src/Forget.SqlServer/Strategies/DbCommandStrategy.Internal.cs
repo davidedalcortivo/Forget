@@ -3,6 +3,7 @@ using Forget.Core.Abstractions.Strategies;
 using Forget.Core.Caching;
 using Forget.Core.Models;
 using Forget.Core.Utilities;
+using Forget.SqlServer.Utilities;
 using System.Collections.Immutable;
 using System.Data.Common;
 using System.Reflection;
@@ -13,6 +14,15 @@ namespace Forget.SqlServer.Strategies
 {
     internal sealed partial class DbCommandStrategy : BaseDbCommandStrategy<SqlBuilderStrategy>
     {
+        protected override DynamicParameters CreateRangeParameters()
+        {
+            return new IndexedDynamicParameters(x =>
+            {
+                SqlCommandHelper.AlignParameters(x);
+                SqlCommandHelper.OmitParameterNames(x);
+            });
+        }
+
         protected override DbCommandInfo BuildGetFirstCommand<TEntity>(string? clause, DynamicParameters? parameters, IEnumerable<SortDescriptor<TEntity>>? sortDescriptors, int take) where TEntity : class
         {
             StringBuilder sqlBuffer = new();
@@ -48,14 +58,14 @@ namespace Forget.SqlServer.Strategies
 
             ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
 
-            return BuildRangeCommands(entityArray.Length, batchSize, chunkSize, (start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, chunkSize, (batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
                 for (int j = start; j < end; j++)
                 {
                     sqlBuffer.Append("        (");
-                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, properties, entityArray[j], j);
+                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, properties, entityArray[j], j - batchStart);
                     sqlBuffer.Append(')');
                     sqlBuffer.AppendSeparator(j, end, false);
                 }

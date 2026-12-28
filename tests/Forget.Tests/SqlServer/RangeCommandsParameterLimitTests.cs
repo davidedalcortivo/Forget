@@ -85,6 +85,7 @@ namespace Forget.Tests.SqlServer
             IReadOnlyList<DbCommandInfo> commands = _fixture.Connection.InsertRangeCommands(widgets, batchSize: 5_000);
             int inserted = Execute(commands, _fixture);
 
+            Assert.All(commands, x => Assert.IsType<IndexedDynamicParameters>(x.Parameters));
             Assert.Equal(2_500, inserted);
         }
 
@@ -102,6 +103,7 @@ namespace Forget.Tests.SqlServer
             IReadOnlyList<DbCommandInfo> commands = _fixture.Connection.UpdateRangeCommands(widgets, batchSize: 5_000);
             int updated = Execute(commands, _fixture);
 
+            Assert.All(commands, x => Assert.IsType<IndexedDynamicParameters>(x.Parameters));
             Assert.Equal(2_500, updated);
         }
 
@@ -113,6 +115,7 @@ namespace Forget.Tests.SqlServer
             IReadOnlyList<DbCommandInfo> commands = _fixture.Connection.UpsertRangeCommands(widgets, batchSize: 5_000);
             int upserted = Execute(commands, _fixture);
 
+            Assert.All(commands, x => Assert.IsType<IndexedDynamicParameters>(x.Parameters));
             Assert.Equal(2_500, upserted);
         }
     }

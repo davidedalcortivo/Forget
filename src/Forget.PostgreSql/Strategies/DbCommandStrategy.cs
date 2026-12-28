@@ -72,7 +72,7 @@ namespace Forget.PostgreSql.Strategies
             for (int i = 0; i < sortProperties.Length; i++)
                 sortProperties[i] = propertiesByColumnName.GetValueOrDefault(columns[i].Name);
 
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
@@ -93,7 +93,7 @@ namespace Forget.PostgreSql.Strategies
                             string parameterName = property.Name;
                             object? parameterValue = propertyGettersByPropertyName[parameterName](entityArray[j]);
 
-                            sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, $"{parameterName}_{j}", parameterValue, property.PropertyType);
+                            sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, $"{parameterName}_{j - batchStart}", parameterValue, property.PropertyType);
                         }
 
                         sqlBuffer.AppendSeparator(k, sortProperties.Length, true);
@@ -124,14 +124,14 @@ namespace Forget.PostgreSql.Strategies
             (TEntity[] keyedEntities, TEntity[] otherEntities) = SplitByGeneratedUpsertKey(entityArray);
             List<DbCommandInfo> commands = BuildUpdateInsertRangeCommands(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertRangeSql, keyedEntities, batchSize);
 
-            commands.AddRange(BuildRangeCommands(otherEntities.Length, batchSize, 0, (start, end, parameters) =>
+            commands.AddRange(BuildRangeCommands(otherEntities.Length, batchSize, 0, (batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
                 for (int j = start; j < end; j++)
                 {
                     sqlBuffer.Append("    (");
-                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, otherEntities[j], j);
+                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, otherEntities[j], j - batchStart);
                     sqlBuffer.Append(')');
                     sqlBuffer.AppendSeparator(j, end, false);
                 }

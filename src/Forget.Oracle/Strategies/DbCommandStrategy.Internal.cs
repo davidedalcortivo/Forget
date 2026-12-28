@@ -1,7 +1,9 @@
-﻿using Forget.Core.Abstractions.Strategies;
+﻿using Dapper;
+using Forget.Core.Abstractions.Strategies;
 using Forget.Core.Caching;
 using Forget.Core.Models;
 using Forget.Core.Utilities;
+using Forget.Oracle.Utilities;
 using System.Collections.Immutable;
 using System.Data.Common;
 using System.Reflection;
@@ -12,6 +14,11 @@ namespace Forget.Oracle.Strategies
 {
     internal sealed partial class DbCommandStrategy : BaseDbCommandStrategy<SqlBuilderStrategy>
     {
+        protected override DynamicParameters CreateRangeParameters()
+        {
+            return new IndexedDynamicParameters(OracleCommandHelper.AlignParameters);
+        }
+
         private List<DbCommandInfo> BuildUpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, IReadOnlyList<PropertyInfo> properties, int batchSize, SqlTemplate sqlTemplate, string indentation) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);
@@ -27,7 +34,7 @@ namespace Forget.Oracle.Strategies
             string connectionId = SqlDialectStrategy.GetConnectionId(connection);
             IDictionary<string, DbColumnInfo> columns = DbColumnInfoCache<TEntity>.GetDictValue(connectionId);
 
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
@@ -40,7 +47,7 @@ namespace Forget.Oracle.Strategies
                     {
                         PropertyInfo property = properties[k];
                         string propertyName = property.Name;
-                        string parameterName = $"{propertyName}_{j}";
+                        string parameterName = $"{propertyName}_{j - batchStart}";
                         object? parameterValue = propertyGettersByPropertyName[propertyName](entityArray[j]);
                         DbColumnInfo column = columns[columnNamesByPropertyName[propertyName]];
 

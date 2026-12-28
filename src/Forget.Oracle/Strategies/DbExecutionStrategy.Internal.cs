@@ -1,6 +1,7 @@
 ﻿using Forget.Core.Abstractions.Strategies;
 using Forget.Core.Caching;
 using Forget.Core.Models;
+using Forget.Oracle.Utilities;
 using Oracle.ManagedDataAccess.Client;
 using Oracle.ManagedDataAccess.Types;
 using System.Data;
@@ -12,6 +13,11 @@ namespace Forget.Oracle.Strategies
 {
     internal sealed partial class DbExecutionStrategy : BaseDbExecutionStrategy<DbCommandStrategy>
     {
+        protected override object? GetParameters(DbCommandInfo command)
+        {
+            return new ConfiguredParameters(command.Parameters, OracleCommandHelper.FetchLobsWithRows);
+        }
+
         protected override async Task GetColumnsImplAsync<TEntity>(DbConnection connection, bool sync, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             string connectionId = SqlDialectStrategy.GetConnectionId(connection);

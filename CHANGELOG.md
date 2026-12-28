@@ -38,6 +38,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `InsertCommand` and `UpsertCommand` return the statement that `Insert` and `Upsert` run, so for an entity with a
   generated key it also contains the part that reads the key back. On Oracle, `UpsertCommand` then returns a PL/SQL
   block instead of a `MERGE`: executing it returns -1, and the number of rows is in the output parameter `p_1`.
+- `UpdateRange`, `InsertRange` and `UpsertRange` are much faster on Oracle and SQL Server. With a local database, 500 rows
+  of 7 columns with some nulls and decimals went from 300-650 to about 30 ms on Oracle, after the first few calls, and
+  from 280-380 to about 15 ms on SQL Server. Inserting 10,000 rows for the first time went from 7.4 to 2.5 s and from 6.3
+  to 0.4 s. What changed:
+  - The rows of a column declare the same type. A null was sent as text, and SqlClient declares a decimal with the digits
+    of its value and a `byte[]` with its length, so almost every call had to be compiled again. The values written are the
+    same.
+  - The commands of a large write share the same SQL, so it is compiled once.
+  - Dapper no longer makes ODP.NET and SqlClient scan the whole list of parameters for each one it adds.
+- On every provider, the parameters of the commands returned by the `*RangeCommands` methods are numbered from 0 in each
+  command. If you read them by name, the second command now starts from `Name_0` too, not from `Name_500`. The SQL and its
+  parameters still go together, so running the commands is the same as before.
+- On SQL Server, commands with more than 100 parameters send them by position instead of by name
+  (`SqlCommand.EnableOptimizedParameterBinding`), because the server looks up each name. A filter with a list of 2,000 ids
+  went from about 48 to 8 ms, and `GetByIdRange` and `DeleteRange` gain the same way.
+- On Oracle, `CLOB` and `BLOB` columns are read together with their row. ODP.NET read each one with a round trip of its
+  own, so 200 rows with a short `CLOB` and `BLOB` took about 210 ms and now take 6.
+- `GetByIdRange` on a closed connection opens it once, and not once for every command.
 
 ### Fixed
 
@@ -50,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - On SQL Server, writing an entity with a `byte[]` property that is `null` failed with "Implicit conversion from data type
   nvarchar to varbinary is not allowed", in every insert, update and upsert, single or multi-row. The `null` is now sent
   as binary. The other providers were not affected.
+- On SQL Server, `UpdateRange`, `InsertRange` and `UpsertRange` on columns encrypted with Always Encrypted failed with
+  "Operand type clash" when some values were null, or were decimals with a different number of digits.
 
 ## [2.5.0] - 2026-12-28
 
