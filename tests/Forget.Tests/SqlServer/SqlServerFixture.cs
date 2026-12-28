@@ -172,6 +172,8 @@ namespace Forget.Tests.SqlServer
                 """
                 CREATE TABLE dbo.GeneratedInt (Id INT IDENTITY(1000,1) PRIMARY KEY, Name NVARCHAR(50) NOT NULL UNIQUE);
                 CREATE TABLE dbo.GeneratedConcurrent (Id INT IDENTITY(1,1) PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
+                CREATE TABLE dbo.BinaryRow (Id INT PRIMARY KEY, Hash VARBINARY(32) NULL, Data VARBINARY(MAX) NULL);
+                CREATE TABLE dbo.BinaryKeyRow (Id INT IDENTITY(1,1) PRIMARY KEY, Hash VARBINARY(32) NULL UNIQUE, Name NVARCHAR(50) NOT NULL);
                 CREATE TABLE dbo.GeneratedLong (Number BIGINT IDENTITY(5000000000,1) PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
                 CREATE TABLE dbo.GeneratedGuid (Id UNIQUEIDENTIFIER DEFAULT NEWID() PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
                 CREATE TABLE dbo.GeneratedText (Id NVARCHAR(40) DEFAULT CONVERT(NVARCHAR(40), NEWID()) PRIMARY KEY, Name NVARCHAR(50) NOT NULL);

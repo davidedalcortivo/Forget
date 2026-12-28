@@ -3,6 +3,7 @@ using Forget.Core.Caching;
 using Forget.Core.Models;
 using Forget.Core.Utilities;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Data;
 
 
 namespace Forget.SqlServer.Strategies
@@ -30,6 +31,11 @@ namespace Forget.SqlServer.Strategies
         public override string CastAsString(string sql)
         {
             return $"CAST({sql} AS NVARCHAR(MAX))";
+        }
+
+        public override DbType? GetDbType(Type? type, object? value)
+        {
+            return value is null && type == typeof(byte[]) ? DbType.Binary : null;
         }
 
         public override GeneratedIdSource GetGeneratedIdSource<TEntity>() where TEntity : class

@@ -173,7 +173,7 @@ namespace Forget.Tests.SqlServer
         [Fact]
         public async Task UpsertAsync_WithoutAnUpsertKey_KeepsEveryTypeAndEveryNull()
         {
-            GeneratedTypesRow empty = new() { Data = [9] };
+            GeneratedTypesRow empty = new();
             GeneratedTypesRow full = new() { Number = 5, Price = 12.34m, Moment = new DateTime(2026, 12, 28, 10, 20, 30, DateTimeKind.Unspecified), Flag = true, Data = [1, 2, 3], Note = "note" };
 
             foreach (GeneratedTypesRow row in new[] { empty, full })

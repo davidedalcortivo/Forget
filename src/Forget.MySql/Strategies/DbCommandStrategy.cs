@@ -40,7 +40,7 @@ namespace Forget.MySql.Strategies
                 object? parameterValue = propertyGettersByPropertyName[parameterName](entity);
 
                 sqlBuffer.Append("    ");
-                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue);
+                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, insertProperties[i].PropertyType);
                 sqlBuffer.AppendSeparator(i, insertProperties.Length, false);
             }
 

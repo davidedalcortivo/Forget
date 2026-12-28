@@ -1,4 +1,5 @@
 ﻿using Forget.Core.Models;
+using System.Data;
 using System.Data.Common;
 
 
@@ -26,6 +27,7 @@ namespace Forget.Core.Abstractions.Strategies
         string IsTrue(string column);
         string Pagination(string skipParameter, string takeParameter);
         string CastAsString(string sql);
+        DbType? GetDbType(Type? type, object? value);
         GeneratedIdSource GetGeneratedIdSource<TEntity>() where TEntity : class;
         string GetConnectionId(DbConnection connection);
     }

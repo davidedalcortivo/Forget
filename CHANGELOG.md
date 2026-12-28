@@ -47,6 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   with that key exists and the entity has a value that another row already has in a `UNIQUE` index, the call now fails
   with error 1062, as on the other providers. Before, it changed the other row. Also on MySQL, a row updated by its key
   counts as 1 row, because it is a plain `UPDATE`, and not as the 2 that MySQL returns for `ON DUPLICATE KEY UPDATE`.
+- On SQL Server, writing an entity with a `byte[]` property that is `null` failed with "Implicit conversion from data type
+  nvarchar to varbinary is not allowed", in every insert, update and upsert, single or multi-row. The `null` is now sent
+  as binary. The other providers were not affected.
 
 ## [2.5.0] - 2026-12-28
 

@@ -116,6 +116,7 @@ namespace Forget.Tests.PostgreSql
                 -- Keys the database generates: an identity, a uuid, one set by a trigger, and a trigger that skips the row.
                 CREATE TABLE dbo."GeneratedInt" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY (START WITH 1000) PRIMARY KEY, "Name" TEXT NOT NULL UNIQUE);
                 CREATE TABLE dbo."GeneratedConcurrent" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Name" TEXT NOT NULL);
+                CREATE TABLE dbo."BinaryRow" ("Id" INTEGER PRIMARY KEY, "Hash" BYTEA, "Data" BYTEA);
                 CREATE TABLE dbo."GeneratedLong" ("Number" BIGINT GENERATED ALWAYS AS IDENTITY (START WITH 5000000000) PRIMARY KEY, "Name" TEXT NOT NULL);
                 CREATE TABLE dbo."GeneratedUuid" ("Id" UUID DEFAULT gen_random_uuid() PRIMARY KEY, "Name" TEXT NOT NULL);
                 CREATE TABLE dbo."GeneratedByTrigger" ("Id" INTEGER PRIMARY KEY, "Name" TEXT NOT NULL);

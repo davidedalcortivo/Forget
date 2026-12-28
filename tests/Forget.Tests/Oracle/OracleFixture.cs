@@ -184,6 +184,7 @@ namespace Forget.Tests.Oracle
             // Keys the database generates: an identity, a text and a RAW default, and one set by a trigger.
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedInt" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY (START WITH 1000) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL UNIQUE)""");
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedConcurrent" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "BinaryRow" ("Id" NUMBER(10) PRIMARY KEY, "Hash" RAW(32), "Data" BLOB)""");
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedLong" ("Number" NUMBER(19) GENERATED ALWAYS AS IDENTITY (START WITH 5000000000) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedText" ("Id" VARCHAR2(40) DEFAULT RAWTOHEX(SYS_GUID()) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedRaw" ("Id" RAW(16) DEFAULT SYS_GUID() PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");

@@ -91,7 +91,7 @@ namespace Forget.Core.Abstractions.Strategies
                 updateBuffer.Append(updateIndentation);
                 updateBuffer.Append(SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[propertyName]));
                 updateBuffer.Append(" = ");
-                updateBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue);
+                updateBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, upsertProperties[i].PropertyType);
                 updateBuffer.AppendSeparator(i, upsertProperties.Length, false);
             }
 
@@ -102,7 +102,7 @@ namespace Forget.Core.Abstractions.Strategies
                 object? parameterValue = propertyGettersByPropertyName[propertyName](entity);
 
                 insertBuffer.Append(insertIndentation);
-                insertBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue);
+                insertBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, insertProperties[i].PropertyType);
                 insertBuffer.AppendSeparator(i, insertProperties.Length, false);
             }
 
@@ -117,7 +117,7 @@ namespace Forget.Core.Abstractions.Strategies
 
                 updateKeyBuffer.AppendNullSafeEquals(column, parameter, i, updateIndentation);
                 insertKeyBuffer.AppendNullSafeEquals(column, parameter, i, "        ");
-                parameters.Add(parameterName, parameterValue);
+                parameters.Add(parameterName, parameterValue, SqlDialectStrategy.GetDbType(upsertKeyProperties[i].PropertyType, parameterValue));
             }
 
             return sqlTemplate.Render(updateBuffer, updateKeyBuffer, insertBuffer, insertKeyBuffer, updateBuffer);
@@ -236,6 +236,7 @@ namespace Forget.Core.Abstractions.Strategies
 
         protected virtual DbCommandInfo BuildUpdateCommand<TEntity>(IReadOnlyList<PropertyInfo> properties, Func<string, object?> propertyGetter, string? clause, DynamicParameters? parameters) where TEntity : class
         {
+            ImmutableDictionary<string, PropertyInfo> propertiesByPropertyName = EntityInfoCache<TEntity>.PropertiesByPropertyName;
             ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
 
             StringBuilder sqlBuffer = new();
@@ -249,7 +250,7 @@ namespace Forget.Core.Abstractions.Strategies
                 sqlBuffer.Append("    ");
                 sqlBuffer.Append(SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[parameterName]));
                 sqlBuffer.Append(" = ");
-                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue);
+                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, propertiesByPropertyName[parameterName].PropertyType);
                 sqlBuffer.AppendSeparator(i, properties.Count, false);
             }
 

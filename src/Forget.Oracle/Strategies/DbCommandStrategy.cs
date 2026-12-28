@@ -45,7 +45,7 @@ namespace Forget.Oracle.Strategies
                 object? parameterValue = propertyGettersByPropertyName[parameterName](entity);
 
                 sqlBuffer.Append("        ");
-                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue);
+                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, properties[i].PropertyType);
                 sqlBuffer.Append(" AS ");
                 sqlBuffer.Append(SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[parameterName]));
                 sqlBuffer.AppendSeparator(i, properties.Length, false);

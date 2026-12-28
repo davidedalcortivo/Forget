@@ -1,6 +1,7 @@
 ﻿using Forget.Core.Caching;
 using Forget.Core.Models;
 using System.Collections.Concurrent;
+using System.Data;
 using System.Data.Common;
 using System.Text;
 
@@ -126,6 +127,11 @@ namespace Forget.Core.Abstractions.Strategies
         }
 
         public abstract string CastAsString(string sql);
+
+        public virtual DbType? GetDbType(Type? type, object? value)
+        {
+            return null;
+        }
 
         public virtual GeneratedIdSource GetGeneratedIdSource<TEntity>() where TEntity : class
         {

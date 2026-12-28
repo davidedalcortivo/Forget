@@ -208,10 +208,10 @@ namespace Forget.Core.Utilities
             return sqlBuffer;
         }
 
-        public static StringBuilder AppendAndBindParameter(this StringBuilder sqlBuffer, ISqlDialectStrategy sqlDialectStrategy, DynamicParameters parameters, string name, object? value)
+        public static StringBuilder AppendAndBindParameter(this StringBuilder sqlBuffer, ISqlDialectStrategy sqlDialectStrategy, DynamicParameters parameters, string name, object? value, Type? type)
         {
             sqlBuffer.Append(sqlDialectStrategy.RenderParameter(name));
-            parameters.Add(name, value);
+            parameters.Add(name, value, sqlDialectStrategy.GetDbType(type, value));
 
             return sqlBuffer;
         }
@@ -225,7 +225,7 @@ namespace Forget.Core.Utilities
                 string propertyName = properties[i].Name;
                 object? parameterValue = propertyGettersByPropertyName[propertyName](entity);
 
-                sqlBuffer.AppendAndBindParameter(sqlDialectStrategy, parameters, $"{propertyName}_{row}", parameterValue);
+                sqlBuffer.AppendAndBindParameter(sqlDialectStrategy, parameters, $"{propertyName}_{row}", parameterValue, properties[i].PropertyType);
                 sqlBuffer.AppendSeparator(i, properties.Length, true);
             }
 

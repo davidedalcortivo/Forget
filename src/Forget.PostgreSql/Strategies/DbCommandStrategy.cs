@@ -41,7 +41,7 @@ namespace Forget.PostgreSql.Strategies
                 object? parameterValue = propertyGettersByPropertyName[parameterName](entity);
 
                 sqlBuffer.Append("    ");
-                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue);
+                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, insertProperties[i].PropertyType);
                 sqlBuffer.AppendSeparator(i, insertProperties.Length, false);
             }
 
@@ -94,7 +94,7 @@ namespace Forget.PostgreSql.Strategies
                             string parameterName = property.Name;
                             object? parameterValue = propertyGettersByPropertyName[parameterName](entityArray[j]);
 
-                            sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, $"{parameterName}_{j}", parameterValue);
+                            sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, $"{parameterName}_{j}", parameterValue, property.PropertyType);
                         }
 
                         sqlBuffer.AppendSeparator(k, sortProperties.Length, true);

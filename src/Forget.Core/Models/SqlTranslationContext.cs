@@ -74,7 +74,7 @@ namespace Forget.Core.Models
                 if (i > 0)
                     sqlBuffer.Append(", ");
 
-                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, Parameters, $"{name}{i}", value);
+                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, Parameters, $"{name}{i}", value, null);
                 i++;
             }
 
