@@ -191,4 +191,59 @@ namespace Forget.Tests.SqlServer
 
         public string Name { get; set; } = string.Empty;
     }
+
+    /// <summary>The database generates the key of the row and the one <c>Upsert</c> looks it up by.</summary>
+    [Table("GeneratedPublicId", Schema = "dbo")]
+    internal sealed class GeneratedPublicIdRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        [UpsertKey]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public Guid PublicId { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+        public int Stock { get; set; }
+    }
+
+    /// <summary>A key that is not a number, with a natural key.</summary>
+    [Table("GeneratedPublicId", Schema = "dbo")]
+    internal sealed class GeneratedPublicKeyRow
+    {
+        [Key]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public Guid PublicId { get; set; }
+
+        [UpsertKey]
+        public string Name { get; set; } = string.Empty;
+
+        public int Stock { get; set; }
+    }
+
+    /// <summary>An upsert key on a column that is not unique.</summary>
+    [Table("GeneratedTypes", Schema = "dbo")]
+    internal sealed class GeneratedByNoteRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        [UpsertKey]
+        public string? Note { get; set; }
+
+        public int? Number { get; set; }
+    }
+
+    /// <summary>An upsert key on a column that keeps fewer decimals than the values it is given.</summary>
+    [Table("GeneratedTypes", Schema = "dbo")]
+    internal sealed class GeneratedByPriceRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        [UpsertKey]
+        public decimal Price { get; set; }
+
+        public string? Note { get; set; }
+    }
 }

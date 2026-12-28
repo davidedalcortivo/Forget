@@ -1102,6 +1102,11 @@ namespace Forget.MySql.Extensions
         /// <typeparam name="TEntity">The entity type to upsert.</typeparam>
         /// <param name="connection">The connection used to build the commands.</param>
         /// <param name="entities">The entities to insert or update.</param>
+        /// <param name="populateIds">
+        /// <see langword="true"/> to build commands that also return the key of the row of each entity, whether it is
+        /// inserted or updated, in the order of <paramref name="entities"/>, as <c>UpsertRange</c> does to set it on them.
+        /// It requires the key to be marked with <see cref="DatabaseGeneratedAttribute"/> and to have a setter.
+        /// </param>
         /// <param name="batchSize">
         /// The maximum number of entities upserted by a single command. When less than or equal to zero, every
         /// entity is upserted by a single command.
@@ -1134,10 +1139,14 @@ namespace Forget.MySql.Extensions
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
+        /// <exception cref="InvalidOperationException">
+        /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
+        /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
+        /// </exception>
+        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, batchSize, 0);
+            return DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, batchSize, 0);
         }
 
         /// <summary>

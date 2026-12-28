@@ -127,6 +127,14 @@ namespace Forget.Core.Utilities
             };
         }
 
+        public static bool HasGeneratedUpsertKey<TEntity>(TEntity entity) where TEntity : class
+        {
+            ImmutableArray<PropertyInfo> generatedUpsertKeyProperties = EntityInfoCache<TEntity>.GeneratedUpsertKeyProperties;
+            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
+
+            return generatedUpsertKeyProperties.Length > 0 && generatedUpsertKeyProperties.All(x => IsAssigned(propertyGettersByPropertyName.GetValueOrDefault(x.Name)?.Invoke(entity)));
+        }
+
         public static object ConvertTo(Type type, object value)
         {
             type = Nullable.GetUnderlyingType(type) ?? type;

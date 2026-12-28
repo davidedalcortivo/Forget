@@ -40,7 +40,7 @@ namespace Forget.Core.Abstractions.Strategies
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
         }
 
-        protected virtual SqlTemplate BuildUpdateInsertSql<TEntity>(string preamble, string output, string epilogue) where TEntity : class
+        protected virtual SqlTemplate BuildUpdateInsertSql<TEntity>(string preamble, string assignment, string output, string epilogue) where TEntity : class
         {
             string tableName = EntityInfoCache<TEntity>.TableName;
             string? schemaName = EntityInfoCache<TEntity>.SchemaName;
@@ -53,7 +53,8 @@ namespace Forget.Core.Abstractions.Strategies
             sqlBuffer.Append("UPDATE ");
             sqlBuffer.AppendLine(table);
             sqlBuffer.AppendLine("SET");
-            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.Append(SqlDialectStrategy.Placeholder);
+            sqlBuffer.AppendLine(assignment);
             sqlBuffer.AppendLine("WHERE");
             sqlBuffer.Append(SqlDialectStrategy.Placeholder);
             sqlBuffer.Append(output);

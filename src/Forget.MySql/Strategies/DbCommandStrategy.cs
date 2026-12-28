@@ -22,14 +22,8 @@ namespace Forget.MySql.Strategies
             ArgumentNullException.ThrowIfNull(entity);
 
             DynamicParameters parameters = new();
+            string sql = RenderUpsertSql(parameters, entity, string.Empty);
 
-            if (HasGeneratedUpsertKey(entity))
-            {
-                string updateInsertSql = RenderUpdateInsertSql(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertSql, parameters, entity, string.Empty, "    ", "    ");
-                return new(updateInsertSql, parameters);
-            }
-
-            string sql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertSql.Render(RenderInsertParameters(parameters, entity, string.Empty, "    "));
             return new(sql, parameters);
         }
 
@@ -65,8 +59,11 @@ namespace Forget.MySql.Strategies
             }, string.Empty, string.Empty);
         }
 
-        public override IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
+        public override IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
+            if (populateIds)
+                return BuildGeneratedIdUpsertRangeCommands(entities, batchSize);
+
             ArgumentNullException.ThrowIfNull(entities);
 
             TEntity[] entityArray = entities as TEntity[] ?? [.. entities];

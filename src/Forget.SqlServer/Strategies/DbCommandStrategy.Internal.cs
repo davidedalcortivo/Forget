@@ -76,6 +76,57 @@ namespace Forget.SqlServer.Strategies
             }, string.Empty, string.Empty);
         }
 
+        protected override string RenderGeneratedIdUpsertSql<TEntity>(DynamicParameters parameters, TEntity entity, int row) where TEntity : class
+        {
+            (StringBuilder updateBuffer, StringBuilder updateKeyBuffer, StringBuilder insertBuffer, _) = RenderUpdateInsertParameters(parameters, entity, $"_{row}", "    ", "        ");
+            return SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdUpsertSql.Render(updateBuffer, row, updateKeyBuffer, row, insertBuffer);
+        }
+
+        protected override List<DbCommandInfo> BuildGeneratedIdUpsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize) where TEntity : class
+        {
+            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() != GeneratedIdSource.OutputParameter)
+                return base.BuildGeneratedIdUpsertRangeCommands(entities, batchSize);
+
+            ArgumentNullException.ThrowIfNull(entities);
+
+            TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
+            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
+            ImmutableArray<PropertyInfo> upsertKeyProperties = EntityInfoCache<TEntity>.UpsertKeyProperties;
+            SqlTemplate upsertRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdUpsertRangeSql;
+
+            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchStart, start, end, parameters) =>
+            {
+                StringBuilder rowBuffer = new();
+                StringBuilder keyBuffer = new();
+
+                for (int j = start; j < end; j++)
+                {
+                    int row = j - batchStart;
+
+                    rowBuffer.Append("        (");
+                    rowBuffer.Append(row);
+                    rowBuffer.Append(", ");
+                    rowBuffer.AppendRowParameters(SqlDialectStrategy, parameters, properties, entityArray[j], row);
+                    rowBuffer.Append(')');
+                    rowBuffer.AppendSeparator(j, end, false);
+
+                    keyBuffer.Append("            (");
+                    keyBuffer.Append(row);
+
+                    foreach (PropertyInfo property in upsertKeyProperties)
+                    {
+                        keyBuffer.Append(", ");
+                        keyBuffer.Append(SqlDialectStrategy.RenderParameter($"{property.Name}_{row}"));
+                    }
+
+                    keyBuffer.Append(')');
+                    keyBuffer.AppendSeparator(j, end, false);
+                }
+
+                return upsertRangeSql.Render(rowBuffer, rowBuffer, keyBuffer);
+            }, string.Empty, string.Empty);
+        }
+
         private List<DbCommandInfo> BuildUpsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize, int chunkSize, SqlTemplate sqlTemplate, bool updateOnly) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);

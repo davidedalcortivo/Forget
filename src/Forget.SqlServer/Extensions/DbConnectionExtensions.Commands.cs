@@ -1123,6 +1123,11 @@ namespace Forget.SqlServer.Extensions
         /// <typeparam name="TEntity">The entity type to upsert.</typeparam>
         /// <param name="connection">The connection used to build the commands.</param>
         /// <param name="entities">The entities to insert or update.</param>
+        /// <param name="populateIds">
+        /// <see langword="true"/> to build commands that also return the key of the row of each entity, whether it is
+        /// inserted or updated, in the order of <paramref name="entities"/>, as <c>UpsertRange</c> does to set it on them.
+        /// It requires the key to be marked with <see cref="DatabaseGeneratedAttribute"/> and to have a setter.
+        /// </param>
         /// <param name="batchSize">
         /// The maximum number of entities upserted by a single command, capped according to SQL Server's limit of
         /// roughly 2,100 parameters per command. When less than or equal to zero, the maximum number allowed by
@@ -1144,9 +1149,14 @@ namespace Forget.SqlServer.Extensions
         /// database-generated property, and the key properties themselves.
         /// </para>
         /// <para>
+        /// When <paramref name="populateIds"/> is <see langword="true"/>, the two statements are followed by a
+        /// <c>SELECT</c> that reads the keys. If the key is not a number, such as a <c>UNIQUEIDENTIFIER</c>, each entity has
+        /// an <c>UPDATE</c> and an <c>INSERT</c> of its own instead.
+        /// </para>
+        /// <para>
         /// As with the single-entity upsert, executing both statements safely under concurrent access requires them
         /// to run in the same transaction; the corresponding
-        /// <see cref="UpsertRange{TEntity}(SqlConnection, IEnumerable{TEntity}, int, SqlTransaction?, int?)"/>
+        /// <see cref="UpsertRange{TEntity}(SqlConnection, IEnumerable{TEntity}, bool, int, SqlTransaction?, int?)"/>
         /// execution method provides this, and code that executes these commands directly is responsible for doing
         /// the same.
         /// </para>
@@ -1154,13 +1164,17 @@ namespace Forget.SqlServer.Extensions
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this SqlConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
+        /// <exception cref="InvalidOperationException">
+        /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
+        /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
+        /// </exception>
+        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this SqlConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
             ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / properties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / properties.Length;
 
-            return DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, batchSize, 0);
+            return DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, batchSize, 0);
         }
 
         /// <summary>

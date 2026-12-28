@@ -26,7 +26,7 @@ namespace Forget.Oracle.Extensions
         /// This is distinct from <c>LoadDbCache</c>/<c>LoadDbCacheAsync</c>, which additionally reads
         /// metadata from the database. Only <see cref="UpdateRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>,
         /// <see cref="InsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/>, and
-        /// <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/> require that metadata to have
+        /// <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/> require that metadata to have
         /// already been loaded; the other commands in this class do not.
         /// </para>
         /// </remarks>
@@ -1141,6 +1141,11 @@ namespace Forget.Oracle.Extensions
         /// <typeparam name="TEntity">The entity type to upsert.</typeparam>
         /// <param name="connection">The connection used to build the commands.</param>
         /// <param name="entities">The entities to insert or update.</param>
+        /// <param name="populateIds">
+        /// <see langword="true"/> to build commands that also return the key of the row of each entity, whether it is
+        /// inserted or updated, in the order of <paramref name="entities"/>, as <c>UpsertRange</c> does to set it on them.
+        /// It requires the key to be marked with <see cref="DatabaseGeneratedAttribute"/> and to have a setter.
+        /// </param>
         /// <param name="batchSize">
         /// The maximum number of entities upserted by a single command. When less than or equal to zero, every
         /// entity is upserted by a single command.
@@ -1162,7 +1167,13 @@ namespace Forget.Oracle.Extensions
         /// properties themselves; otherwise, a new row is inserted using every property that is not
         /// database-generated.
         /// </para>
-		/// <para>
+        /// <para>
+        /// When <paramref name="populateIds"/> is <see langword="true"/>, each command is a PL/SQL block instead of a
+        /// <c>MERGE</c>: for each entity, an <c>UPDATE</c> that matches the row in the same way, followed by an <c>INSERT</c>
+        /// that runs only if no row was updated. Executing a block returns -1: the keys are in the output parameters
+        /// <c>p_0_0</c>, <c>p_0_1</c> and so on, and the number of rows in the output parameter <c>p_1</c>.
+        /// </para>
+        /// <para>
         /// Building these commands requires the database's metadata for <typeparamref name="TEntity"/> to
         /// already be loaded on <paramref name="connection"/>. Call <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c>
         /// first; the corresponding <c>UpsertRange</c>/<c>UpsertRangeAsync</c> execution methods do this
@@ -1173,12 +1184,14 @@ namespace Forget.Oracle.Extensions
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
         /// <exception cref="InvalidOperationException">
-        /// The metadata for <typeparamref name="TEntity"/> has not been loaded on <paramref name="connection"/>.
+        /// The metadata for <typeparamref name="TEntity"/> has not been loaded on <paramref name="connection"/>, or
+        /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
+        /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
+        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, batchSize, 0);
+            return DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, batchSize, 0);
         }
 
         /// <summary>

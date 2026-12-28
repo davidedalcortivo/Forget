@@ -82,7 +82,7 @@ namespace Forget.PostgreSql.Strategies
 
         public override SqlTemplate UpdateInsertSqlBuilder<TEntity>() where TEntity : class
         {
-            return BuildUpdateInsertSql<TEntity>(string.Empty, BuildReturningSql<TEntity>(), string.Empty);
+            return BuildUpdateInsertSql<TEntity>(string.Empty, string.Empty, BuildReturningSql<TEntity>(), string.Empty);
         }
 
         public override SqlTemplate UpdateRangeSqlBuilder<TEntity>() where TEntity : class
@@ -137,7 +137,7 @@ namespace Forget.PostgreSql.Strategies
 
         public override SqlTemplate UpdateInsertRangeSqlBuilder<TEntity>() where TEntity : class
         {
-            return BuildUpdateInsertSql<TEntity>(string.Empty, string.Empty, string.Empty);
+            return BuildUpdateInsertSql<TEntity>(string.Empty, string.Empty, string.Empty, string.Empty);
         }
 
         public override SqlTemplate GeneratedIdInsertSqlBuilder<TEntity>() where TEntity : class

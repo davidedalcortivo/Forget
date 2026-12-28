@@ -18,17 +18,18 @@ namespace Forget.Oracle.Strategies
             return new ConfiguredParameters(command.Parameters, OracleCommandHelper.FetchLobsWithRows);
         }
 
-        protected override async Task<(int, List<object?>)> ExecuteGeneratedIdsImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, int idCount, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        protected override async Task<(int, List<object?>)> ExecuteGeneratedIdsImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, IReadOnlyList<TEntity> entities, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
-            string idName = EntityInfoCache<TEntity>.IdProperty.Name;
-            List<object?> ids = new(idCount);
+            string rowsParameterName = SqlTranslationContext.AffectedRowsParameterName;
+            List<object?> ids = new(entities.Count);
 
             await ExecuteImplAsync(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
 
-            for (int i = 0; i < idCount; i++)
-                ids.Add(command.Parameters!.Get<object?>($"{idName}_{i}") ?? DBNull.Value);
+            for (int i = 0; i < entities.Count; i++)
+                ids.Add(command.Parameters!.Get<object?>($"{SqlTranslationContext.GeneratedIdParameterName}_{i}") ?? DBNull.Value);
 
-            return (idCount, ids);
+            int rows = command.Parameters!.ParameterNames.Contains(rowsParameterName) ? command.Parameters.Get<int>(rowsParameterName) : entities.Count;
+            return (rows, ids);
         }
 
         protected override async Task GetColumnsImplAsync<TEntity>(DbConnection connection, bool sync, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class

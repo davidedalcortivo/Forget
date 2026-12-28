@@ -46,7 +46,7 @@ namespace Forget.Tests.Core
                 .Where(x => x.Name.EndsWith("SqlBuilder") && x.IsGenericMethodDefinition)
                 .Select(x => ((SqlTemplate)x.MakeGenericMethod(typeof(TEntity)).Invoke(builder, null)!).Render())];
         }
-        
+
         // Only the provider's name goes in the theory data: Test Explorer lists a row per provider only for values xUnit can
         // serialize, which a builder is not.
         public static TheoryData<string> Providers()

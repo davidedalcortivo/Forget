@@ -103,76 +103,8 @@ namespace Forget.SqlServer.Strategies
 
         public override SqlTemplate UpsertSqlBuilder<TEntity>() where TEntity : class
         {
-            string tableName = EntityInfoCache<TEntity>.TableName;
-            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
-            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-
-            string table = SqlDialectStrategy.RenderTable(schemaName, tableName);
-            string idColumn = RenderIdColumn<TEntity>();
-            string idParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName);
-            GeneratedIdSource generatedIdSource = SqlDialectStrategy.GetGeneratedIdSource<TEntity>();
             (string preamble, string output, string epilogue) = BuildGeneratedIdSql<TEntity>();
-
-            StringBuilder sqlBuffer = new();
-
-            sqlBuffer.Append(preamble);
-            sqlBuffer.Append("UPDATE ");
-            sqlBuffer.AppendLine(table);
-            sqlBuffer.AppendLine("WITH (UPDLOCK, HOLDLOCK)");
-            sqlBuffer.AppendLine("SET");
-
-            if (generatedIdSource == GeneratedIdSource.OutputParameter)
-            {
-                sqlBuffer.Append("    ");
-                sqlBuffer.Append(idParameter);
-                sqlBuffer.Append(" = ");
-                sqlBuffer.Append(idColumn);
-                sqlBuffer.AppendLine(",");
-            }
-
-            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
-            sqlBuffer.Append(output);
-            sqlBuffer.AppendLine("WHERE");
-            sqlBuffer.Append(SqlDialectStrategy.Placeholder);
-            sqlBuffer.Append(SqlDialectStrategy.Terminator);
-            sqlBuffer.AppendLine();
-            sqlBuffer.AppendLine("IF @@ROWCOUNT = 0");
-            sqlBuffer.AppendLine("BEGIN");
-            sqlBuffer.Append("    INSERT INTO ");
-            sqlBuffer.Append(table);
-            sqlBuffer.Append(" (");
-            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, null, "        ", false, false);
-            sqlBuffer.AppendLine();
-            sqlBuffer.AppendLine("    )");
-
-            if (generatedIdSource == GeneratedIdSource.ResultSet)
-            {
-                sqlBuffer.Append("    ");
-                sqlBuffer.Append(output);
-            }
-
-            sqlBuffer.AppendLine("    VALUES (");
-            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
-            sqlBuffer.Append("    )");
-            sqlBuffer.Append(SqlDialectStrategy.Terminator);
-
-            if (generatedIdSource == GeneratedIdSource.OutputParameter)
-            {
-                sqlBuffer.Append("    SET ");
-                sqlBuffer.Append(idParameter);
-                sqlBuffer.Append(" = SCOPE_IDENTITY()");
-                sqlBuffer.Append(SqlDialectStrategy.Terminator);
-            }
-
-            sqlBuffer.AppendLine("END");
-
-            if (generatedIdSource == GeneratedIdSource.ResultSet)
-            {
-                sqlBuffer.Append(epilogue);
-                sqlBuffer.Append(SqlDialectStrategy.Terminator);
-            }
-
-            return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
+            return BuildUpsertSql<TEntity>(preamble, output, epilogue);
         }
 
         public override SqlTemplate UpdateRangeSqlBuilder<TEntity>() where TEntity : class
@@ -187,7 +119,7 @@ namespace Forget.SqlServer.Strategies
             StringBuilder sqlBuffer = new();
             string clause = $"{targetTable}.{idColumn} = {sourceTable}.{idColumn}";
 
-            AppendUpdateRange<TEntity>(sqlBuffer, EntityInfoCache<TEntity>.UpdateProperties, sourceTable, targetTable, clause);
+            AppendUpdateRange<TEntity>(sqlBuffer, EntityInfoCache<TEntity>.UpdateProperties, sourceTable, targetTable, clause, null);
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
 
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
@@ -195,69 +127,7 @@ namespace Forget.SqlServer.Strategies
 
         public override SqlTemplate UpsertRangeSqlBuilder<TEntity>() where TEntity : class
         {
-            string tableName = EntityInfoCache<TEntity>.TableName;
-            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
-            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-            ImmutableArray<PropertyInfo> upsertKeyProperties = EntityInfoCache<TEntity>.UpsertKeyProperties;
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
-
-            string sourceTable = SqlDialectStrategy.RenderIdentifier("Source");
-            string targetTable = SqlDialectStrategy.RenderIdentifier("Target");
-
-            StringBuilder sqlBuffer = new();
-
-            AppendUpdateRange<TEntity>(sqlBuffer, EntityInfoCache<TEntity>.UpsertProperties, sourceTable, targetTable, null);
-            sqlBuffer.AppendLine();
-            sqlBuffer.AppendLine("ON");
-
-            for (int i = 0; i < upsertKeyProperties.Length; i++)
-            {
-                string propertyColumn = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[upsertKeyProperties[i].Name]);
-
-                sqlBuffer.AppendNullSafeEquals($"{targetTable}.{propertyColumn}", $"{sourceTable}.{propertyColumn}", i, "    ");
-            }
-
-            sqlBuffer.Append(SqlDialectStrategy.Terminator);
-            sqlBuffer.AppendLine();
-            sqlBuffer.Append("INSERT INTO ");
-            sqlBuffer.Append(SqlDialectStrategy.RenderTable(schemaName, tableName));
-            sqlBuffer.Append(" (");
-            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, null, "    ", false, false);
-            sqlBuffer.AppendLine();
-            sqlBuffer.AppendLine(")");
-            sqlBuffer.Append("SELECT");
-            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, null, "    ", true, false);
-            sqlBuffer.AppendLine();
-            sqlBuffer.AppendLine("FROM (");
-            sqlBuffer.AppendLine("    VALUES");
-            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
-            sqlBuffer.Append(") AS ");
-            sqlBuffer.Append(sourceTable);
-            sqlBuffer.Append(" (");
-            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, properties, null, string.Empty, false, true);
-            sqlBuffer.AppendLine(")");
-            sqlBuffer.AppendLine("WHERE NOT EXISTS (");
-            sqlBuffer.AppendLine("    SELECT");
-            sqlBuffer.Append("        1");
-            sqlBuffer.AppendFromTable<TEntity>(SqlDialectStrategy, "    ", targetTable);
-            sqlBuffer.AppendLine();
-            sqlBuffer.Append("        WITH (UPDLOCK, HOLDLOCK)");
-            sqlBuffer.AppendLine();
-            sqlBuffer.AppendLine("    WHERE");
-
-            for (int i = 0; i < upsertKeyProperties.Length; i++)
-            {
-                string propertyColumn = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[upsertKeyProperties[i].Name]);
-
-                sqlBuffer.AppendNullSafeEquals($"{targetTable}.{propertyColumn}", $"{sourceTable}.{propertyColumn}", i, "        ");
-            }
-
-            sqlBuffer.AppendLine();
-            sqlBuffer.Append(')');
-            sqlBuffer.Append(SqlDialectStrategy.Terminator);
-
-            return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
+            return BuildUpsertRangeSql<TEntity>(false);
         }
 
         public override SqlTemplate GeneratedIdInsertSqlBuilder<TEntity>() where TEntity : class
@@ -278,7 +148,28 @@ namespace Forget.SqlServer.Strategies
             if (generatedIdSource == GeneratedIdSource.None)
                 return new SqlTemplate();
 
-            return generatedIdSource == GeneratedIdSource.OutputParameter ? BuildIdentityInsertRangeSql<TEntity>() : BuildGeneratedIdInsertRangeSql<TEntity>();
+            return generatedIdSource == GeneratedIdSource.OutputParameter ? BuildIdentityInsertRangeSql<TEntity>() : BuildGeneratedIdRangeSql<TEntity>(false);
+        }
+
+        public override SqlTemplate GeneratedIdUpsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() != GeneratedIdSource.ResultSet)
+                return new SqlTemplate();
+
+            string idColumn = RenderIdColumn<TEntity>();
+            string idParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName);
+
+            return BuildUpsertSql<TEntity>(string.Empty, $"OUTPUT {SqlDialectStrategy.Placeholder}, INSERTED.{idColumn} INTO {idParameter}{Environment.NewLine}", string.Empty);
+        }
+
+        public override SqlTemplate GeneratedIdUpsertRangeSqlBuilder<TEntity>() where TEntity : class
+        {
+            GeneratedIdSource generatedIdSource = SqlDialectStrategy.GetGeneratedIdSource<TEntity>();
+
+            if (generatedIdSource == GeneratedIdSource.None)
+                return new SqlTemplate();
+
+            return generatedIdSource == GeneratedIdSource.OutputParameter ? BuildUpsertRangeSql<TEntity>(true) : BuildGeneratedIdRangeSql<TEntity>(true);
         }
 
         public override SqlTemplate ExistsSqlBuilder<TEntity>() where TEntity : class

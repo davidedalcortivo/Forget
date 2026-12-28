@@ -11,6 +11,56 @@ namespace Forget.Oracle.Strategies
 {
     internal sealed partial class SqlBuilderStrategy : BaseSqlBuilderStrategy<SqlDialectStrategy>
     {
+        private void AppendGeneratedIdUpsert<TEntity>(StringBuilder sqlBuffer, string idParameter, string rows) where TEntity : class
+        {
+            string tableName = EntityInfoCache<TEntity>.TableName;
+            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
+            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
+
+            string table = SqlDialectStrategy.RenderTable(schemaName, tableName);
+            string idColumn = RenderIdColumn<TEntity>();
+            string rowsParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.AffectedRowsParameterName);
+
+            sqlBuffer.Append("    UPDATE ");
+            sqlBuffer.AppendLine(table);
+            sqlBuffer.AppendLine("    SET");
+            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.AppendLine("    WHERE");
+            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.Append("    RETURNING MAX(");
+            sqlBuffer.Append(idColumn);
+            sqlBuffer.Append(") INTO ");
+            sqlBuffer.Append(idParameter);
+            sqlBuffer.AppendLine(";");
+            sqlBuffer.Append("    ");
+            sqlBuffer.Append(rowsParameter);
+            sqlBuffer.Append(" := ");
+            sqlBuffer.Append(rows);
+            sqlBuffer.AppendLine(";");
+            sqlBuffer.AppendLine();
+            sqlBuffer.AppendLine("    IF SQL%ROWCOUNT = 0 THEN");
+            sqlBuffer.Append("        INSERT INTO ");
+            sqlBuffer.Append(table);
+            sqlBuffer.Append(" (");
+            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, null, "            ", false, false);
+            sqlBuffer.AppendLine();
+            sqlBuffer.AppendLine("        )");
+            sqlBuffer.AppendLine("        VALUES (");
+            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.AppendLine("        )");
+            sqlBuffer.Append("        RETURNING ");
+            sqlBuffer.Append(idColumn);
+            sqlBuffer.Append(" INTO ");
+            sqlBuffer.Append(idParameter);
+            sqlBuffer.AppendLine(";");
+            sqlBuffer.Append("        ");
+            sqlBuffer.Append(rowsParameter);
+            sqlBuffer.Append(" := ");
+            sqlBuffer.Append(rows);
+            sqlBuffer.AppendLine(";");
+            sqlBuffer.AppendLine("    END IF;");
+        }
+
         private SqlTemplate BuildUpsertSql<TEntity>(bool isRange, bool updateOnly) where TEntity : class
         {
             string tableName = EntityInfoCache<TEntity>.TableName;

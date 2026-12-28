@@ -161,11 +161,11 @@ namespace Forget.Core.Abstractions.Strategies
 
         protected virtual async Task<(int, object?)> QueryGeneratedIdImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
-            (int rows, List<object?> ids) = await QueryGeneratedIdsImplAsync<TEntity>(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
-            return (rows, ids.LastOrDefault(x => x is not null and not DBNull));
+            (int rows, List<List<object?>> resultIds) = await QueryGeneratedIdsImplAsync<TEntity>(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            return (rows, resultIds.SelectMany(x => x).LastOrDefault(x => x is not DBNull));
         }
 
-        protected virtual async Task<(int, List<object?>)> QueryGeneratedIdsImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        protected virtual async Task<(int, List<List<object?>>)> QueryGeneratedIdsImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             EnsureTransaction(connection, transaction);
 
@@ -173,7 +173,7 @@ namespace Forget.Core.Abstractions.Strategies
             string idColumnName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName[idProperty.Name];
             CommandDefinition commandDefinition = new(command.Sql, GetParameters(command), transaction, commandTimeout, cancellationToken: cancellationToken);
             DbDataReader reader;
-            List<object?> ids = [];
+            List<List<object?>> resultIds = [];
 
             if (sync)
                 reader = (DbDataReader)connection.ExecuteReader(commandDefinition);
@@ -186,7 +186,7 @@ namespace Forget.Core.Abstractions.Strategies
                 {
                     bool isId = reader.FieldCount == 1 && reader.GetName(0) == idColumnName;
                     Func<DbDataReader, object>? parser = isId ? reader.GetRowParser(idProperty.PropertyType) : null;
-                    int idCount = ids.Count;
+                    List<object?> ids = [];
 
                     while (sync ? reader.Read() : await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     {
@@ -194,8 +194,8 @@ namespace Forget.Core.Abstractions.Strategies
                             ids.Add(reader.IsDBNull(0) ? DBNull.Value : parser(reader));
                     }
 
-                    if (isId && ids.Count == idCount)
-                        ids.Add(null);
+                    if (isId)
+                        resultIds.Add(ids);
                 }
                 while (sync ? reader.NextResult() : await reader.NextResultAsync(cancellationToken).ConfigureAwait(false));
 
@@ -204,7 +204,7 @@ namespace Forget.Core.Abstractions.Strategies
                 else
                     await reader.CloseAsync().ConfigureAwait(false);
 
-                return (reader.RecordsAffected, ids);
+                return (reader.RecordsAffected, resultIds);
             }
             finally
             {
@@ -215,9 +215,10 @@ namespace Forget.Core.Abstractions.Strategies
             }
         }
 
-        protected virtual async Task<(int, List<object?>)> ExecuteGeneratedIdsImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, int idCount, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        protected virtual async Task<(int, List<object?>)> ExecuteGeneratedIdsImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, IReadOnlyList<TEntity> entities, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
-            return await QueryGeneratedIdsImplAsync<TEntity>(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            (int rows, List<List<object?>> resultIds) = await QueryGeneratedIdsImplAsync<TEntity>(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            return (rows, [.. resultIds.SelectMany(x => x)]);
         }
 
         protected virtual void SetGeneratedId<TEntity>(TEntity entity, object? id) where TEntity : class
@@ -264,10 +265,10 @@ namespace Forget.Core.Abstractions.Strategies
                 foreach (DbCommandInfo command in commands)
                 {
                     int idCount = batchSize > 0 ? Math.Min(batchSize, entities.Length - ids.Count) : entities.Length;
-                    (int rows, List<object?> commandIds) = await ExecuteGeneratedIdsImplAsync<TEntity>(connection, sync, command, idCount, x, commandTimeout, cancellationToken).ConfigureAwait(false);
+                    (int rows, List<object?> commandIds) = await ExecuteGeneratedIdsImplAsync(connection, sync, command, new ArraySegment<TEntity>(entities, ids.Count, idCount), x, commandTimeout, cancellationToken).ConfigureAwait(false);
 
                     if (commandIds.Count != idCount || commandIds.Contains(DBNull.Value))
-                        throw new InvalidOperationException($"The database didn't return the key of every row inserted for the entity '{typeof(TEntity).Name}'. The keys can only be populated when the database generates them, such as with an identity or auto-increment column.");
+                        throw new InvalidOperationException($"The database didn't return the key of every row written for the entity '{typeof(TEntity).Name}'. The keys can only be populated when the database generates them, such as with an identity or auto-increment column.");
 
                     ids.AddRange(commandIds.Select(x => x is null ? null : PropertyHelper.ConvertTo(idType, x)));
                     result += rows;

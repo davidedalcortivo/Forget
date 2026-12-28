@@ -5,6 +5,7 @@ using Forget.Core.Models;
 using Forget.Core.Utilities;
 using Forget.Oracle.Utilities;
 using System.Collections.Immutable;
+using System.Data;
 using System.Data.Common;
 using System.Reflection;
 using System.Text;
@@ -17,6 +18,20 @@ namespace Forget.Oracle.Strategies
         protected override DynamicParameters CreateRangeParameters()
         {
             return new IndexedDynamicParameters(OracleCommandHelper.AlignParameters);
+        }
+
+        protected override string RenderGeneratedIdUpsertSql<TEntity>(DynamicParameters parameters, TEntity entity, int row) where TEntity : class
+        {
+            string idParameterName = $"{SqlTranslationContext.GeneratedIdParameterName}_{row}";
+            string idParameter = SqlDialectStrategy.RenderParameter(idParameterName);
+
+            if (row == 0)
+                parameters.Add(SqlTranslationContext.AffectedRowsParameterName, null, DbType.Int32, ParameterDirection.Output);
+
+            AddGeneratedIdParameter(parameters, idParameterName, EntityInfoCache<TEntity>.IdProperty.PropertyType);
+            (StringBuilder updateBuffer, StringBuilder updateKeyBuffer, StringBuilder insertBuffer, _) = RenderUpdateInsertParameters(parameters, entity, $"_{row}", "        ", "            ");
+
+            return SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdUpsertSql.Render(updateBuffer, updateKeyBuffer, idParameter, insertBuffer, idParameter);
         }
 
         private List<DbCommandInfo> BuildUpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, IReadOnlyList<PropertyInfo> properties, int batchSize, SqlTemplate sqlTemplate, string indentation) where TEntity : class

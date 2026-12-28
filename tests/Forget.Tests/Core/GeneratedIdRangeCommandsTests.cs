@@ -118,7 +118,7 @@ namespace Forget.Tests.Core
                         :Name_0,
                         :Price_0
                     )
-                    RETURNING "Id" INTO :Id_0;
+                    RETURNING "Id" INTO :p_0_0;
                     INSERT INTO "shop"."Products" (
                         "Name",
                         "UnitPrice"
@@ -127,10 +127,10 @@ namespace Forget.Tests.Core
                         :Name_1,
                         :Price_1
                     )
-                    RETURNING "Id" INTO :Id_1;
+                    RETURNING "Id" INTO :p_0_1;
                 END;
                 """), Lines(command.Sql));
-            Assert.Equal(["Name_0", "Price_0", "Id_0", "Name_1", "Price_1", "Id_1"], command.Parameters!.ParameterNames);
+            Assert.Equal(["Name_0", "Price_0", "p_0_0", "Name_1", "Price_1", "p_0_1"], command.Parameters!.ParameterNames);
         }
 
         [Fact]

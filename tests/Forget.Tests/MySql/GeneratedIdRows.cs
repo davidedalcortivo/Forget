@@ -1,4 +1,5 @@
 using Dapper;
+using Forget.Core.Models;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Data;
@@ -141,6 +142,21 @@ namespace Forget.Tests.MySql
         public int Id { get; set; }
 
         public string Sku { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public int Stock { get; set; }
+    }
+
+    /// <summary>The database generates the key of the row and the one <c>Upsert</c> looks it up by.</summary>
+    [Table("GeneratedPublicId")]
+    internal sealed class GeneratedPublicIdRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        [UpsertKey]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public Guid PublicId { get; set; }
+
         public string Name { get; set; } = string.Empty;
         public int Stock { get; set; }
     }

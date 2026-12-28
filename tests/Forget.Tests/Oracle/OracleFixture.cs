@@ -196,6 +196,7 @@ namespace Forget.Tests.Oracle
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedLong" ("Number" NUMBER(19) GENERATED ALWAYS AS IDENTITY (START WITH 5000000000) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedText" ("Id" VARCHAR2(40) DEFAULT RAWTOHEX(SYS_GUID()) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedRaw" ("Id" RAW(16) DEFAULT SYS_GUID() PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedPublicId" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "PublicId" VARCHAR2(40) DEFAULT RAWTOHEX(SYS_GUID()) NOT NULL UNIQUE, "Name" VARCHAR2(50) NOT NULL UNIQUE, "Stock" NUMBER(10) NOT NULL)""");
             await ExecuteAsync(Connection, """CREATE TABLE "GeneratedByTrigger" ("Id" NUMBER(10) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
             await ExecuteAsync(Connection, """CREATE SEQUENCE "dbo"."GeneratedByTriggerSequence" START WITH 700""");
             await ExecuteAsync(Connection, """CREATE TRIGGER "dbo"."SetGeneratedId" BEFORE INSERT ON "dbo"."GeneratedByTrigger" FOR EACH ROW BEGIN SELECT "dbo"."GeneratedByTriggerSequence".NEXTVAL INTO :NEW."Id" FROM DUAL; END;""");

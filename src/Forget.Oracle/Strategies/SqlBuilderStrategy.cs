@@ -263,52 +263,10 @@ namespace Forget.Oracle.Strategies
             if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.None)
                 return BuildUpsertSql<TEntity>(false, false);
 
-            string tableName = EntityInfoCache<TEntity>.TableName;
-            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
-            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-
-            string table = SqlDialectStrategy.RenderTable(schemaName, tableName);
-            string idColumn = RenderIdColumn<TEntity>();
-            string idParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName);
-            string rowsParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.AffectedRowsParameterName);
-
             StringBuilder sqlBuffer = new();
 
             sqlBuffer.AppendLine("BEGIN");
-            sqlBuffer.Append("    UPDATE ");
-            sqlBuffer.AppendLine(table);
-            sqlBuffer.AppendLine("    SET");
-            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
-            sqlBuffer.AppendLine("    WHERE");
-            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
-            sqlBuffer.Append("    RETURNING MAX(");
-            sqlBuffer.Append(idColumn);
-            sqlBuffer.Append(") INTO ");
-            sqlBuffer.Append(idParameter);
-            sqlBuffer.AppendLine(";");
-            sqlBuffer.Append("    ");
-            sqlBuffer.Append(rowsParameter);
-            sqlBuffer.AppendLine(" := SQL%ROWCOUNT;");
-            sqlBuffer.AppendLine();
-            sqlBuffer.AppendLine("    IF SQL%ROWCOUNT = 0 THEN");
-            sqlBuffer.Append("        INSERT INTO ");
-            sqlBuffer.Append(table);
-            sqlBuffer.Append(" (");
-            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, null, "            ", false, false);
-            sqlBuffer.AppendLine();
-            sqlBuffer.AppendLine("        )");
-            sqlBuffer.AppendLine("        VALUES (");
-            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
-            sqlBuffer.AppendLine("        )");
-            sqlBuffer.Append("        RETURNING ");
-            sqlBuffer.Append(idColumn);
-            sqlBuffer.Append(" INTO ");
-            sqlBuffer.Append(idParameter);
-            sqlBuffer.AppendLine(";");
-            sqlBuffer.Append("        ");
-            sqlBuffer.Append(rowsParameter);
-            sqlBuffer.AppendLine(" := SQL%ROWCOUNT;");
-            sqlBuffer.AppendLine("    END IF;");
+            AppendGeneratedIdUpsert<TEntity>(sqlBuffer, SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName), "SQL%ROWCOUNT");
             sqlBuffer.Append("END;");
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
 
@@ -377,6 +335,32 @@ namespace Forget.Oracle.Strategies
 
             sqlBuffer.AppendLine("BEGIN");
             sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.Append("END;");
+            sqlBuffer.Append(SqlDialectStrategy.Terminator);
+
+            return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
+        }
+
+        public override SqlTemplate GeneratedIdUpsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            string rowsParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.AffectedRowsParameterName);
+
+            StringBuilder sqlBuffer = new();
+            AppendGeneratedIdUpsert<TEntity>(sqlBuffer, SqlDialectStrategy.Placeholder, $"{rowsParameter} + SQL%ROWCOUNT");
+
+            return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
+        }
+
+        public override SqlTemplate GeneratedIdUpsertRangeSqlBuilder<TEntity>() where TEntity : class
+        {
+            StringBuilder sqlBuffer = new();
+
+            sqlBuffer.AppendLine("BEGIN");
+            sqlBuffer.Append("    ");
+            sqlBuffer.Append(SqlDialectStrategy.RenderParameter(SqlTranslationContext.AffectedRowsParameterName));
+            sqlBuffer.AppendLine(" := 0;");
+            sqlBuffer.AppendLine();
+            sqlBuffer.Append(SqlDialectStrategy.Placeholder);
             sqlBuffer.Append("END;");
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
 

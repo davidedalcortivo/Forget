@@ -26,6 +26,8 @@ namespace Forget.Core.Caching
         public static SqlTemplate UpdateInsertRangeSql { get; private set; } = null!;
         public static SqlTemplate GeneratedIdInsertSql { get; private set; } = null!;
         public static SqlTemplate GeneratedIdInsertRangeSql { get; private set; } = null!;
+        public static SqlTemplate GeneratedIdUpsertSql { get; private set; } = null!;
+        public static SqlTemplate GeneratedIdUpsertRangeSql { get; private set; } = null!;
         public static SqlTemplate ExistsSql { get; private set; } = null!;
         public static SqlTemplate CountSql { get; private set; } = null!;
         public static SqlTemplate AvgSql { get; private set; } = null!;
@@ -58,6 +60,8 @@ namespace Forget.Core.Caching
                         UpdateInsertRangeSql = strategy.UpdateInsertRangeSqlBuilder<TEntity>();
                         GeneratedIdInsertSql = strategy.GeneratedIdInsertSqlBuilder<TEntity>();
                         GeneratedIdInsertRangeSql = strategy.GeneratedIdInsertRangeSqlBuilder<TEntity>();
+                        GeneratedIdUpsertSql = strategy.GeneratedIdUpsertSqlBuilder<TEntity>();
+                        GeneratedIdUpsertRangeSql = strategy.GeneratedIdUpsertRangeSqlBuilder<TEntity>();
                         ExistsSql = strategy.ExistsSqlBuilder<TEntity>();
                         CountSql = strategy.CountSqlBuilder<TEntity>();
                         AvgSql = strategy.AvgSqlBuilder<TEntity>();

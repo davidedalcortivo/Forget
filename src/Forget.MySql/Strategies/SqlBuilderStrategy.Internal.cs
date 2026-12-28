@@ -29,41 +29,33 @@ namespace Forget.MySql.Strategies
             return BuildInsertSql<TEntity>(preamble, string.Empty, epilogue);
         }
 
-        private void AppendGeneratedId<TEntity>(StringBuilder sqlBuffer, string epilogue) where TEntity : class
+        private string BuildGeneratedIdAssignment<TEntity>() where TEntity : class
         {
-            if (epilogue.Length == 0)
-                return;
+            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.None)
+                return string.Empty;
 
             string tableName = EntityInfoCache<TEntity>.TableName;
             string? schemaName = EntityInfoCache<TEntity>.SchemaName;
             string idColumn = RenderIdColumn<TEntity>();
             string targetColumn = $"{SqlDialectStrategy.RenderTable(schemaName, tableName)}.{idColumn}";
 
-            sqlBuffer.AppendLine(",");
-            sqlBuffer.Append("    ");
-            sqlBuffer.Append(idColumn);
-            sqlBuffer.Append(" = IF(LAST_INSERT_ID(");
-            sqlBuffer.Append(targetColumn);
-            sqlBuffer.Append("), ");
-            sqlBuffer.Append(targetColumn);
-            sqlBuffer.Append(", ");
-            sqlBuffer.Append(targetColumn);
-            sqlBuffer.Append(')');
-            sqlBuffer.Append(epilogue);
+            return $",{Environment.NewLine}    {idColumn} = IF(LAST_INSERT_ID({targetColumn}), {targetColumn}, {targetColumn})";
         }
 
         private SqlTemplate BuildUpdateInsertSql<TEntity>(bool isRange) where TEntity : class
         {
             (string preamble, string epilogue) = isRange ? (string.Empty, string.Empty) : BuildGeneratedIdSql<TEntity>();
+            string assignment = isRange ? string.Empty : BuildGeneratedIdAssignment<TEntity>();
 
             StringBuilder sqlBuffer = new();
 
             sqlBuffer.AppendLine();
             sqlBuffer.AppendLine("ON DUPLICATE KEY UPDATE");
             sqlBuffer.Append(SqlDialectStrategy.Placeholder);
-            AppendGeneratedId<TEntity>(sqlBuffer, epilogue);
+            sqlBuffer.Append(assignment);
+            sqlBuffer.Append(epilogue);
 
-            return BuildUpdateInsertSql<TEntity>(preamble, string.Empty, sqlBuffer.ToString());
+            return BuildUpdateInsertSql<TEntity>(preamble, assignment, string.Empty, sqlBuffer.ToString());
         }
 
         private SqlTemplate BuildUpsertSql<TEntity>(bool isRange) where TEntity : class
@@ -104,7 +96,10 @@ namespace Forget.MySql.Strategies
             sqlBuffer.Append("ON DUPLICATE KEY UPDATE");
             sqlBuffer.AppendSetColumns<TEntity>(SqlDialectStrategy, upsertProperties, newTable, null, "    ");
 
-            AppendGeneratedId<TEntity>(sqlBuffer, epilogue);
+            if (!isRange)
+                sqlBuffer.Append(BuildGeneratedIdAssignment<TEntity>());
+
+            sqlBuffer.Append(epilogue);
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
 
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);

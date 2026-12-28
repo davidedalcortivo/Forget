@@ -189,6 +189,16 @@ namespace Forget.Core.Abstractions.Strategies
             return new(SqlDialectStrategy.Placeholder, string.Empty, SqlDialectStrategy.Placeholder);
         }
 
+        public virtual SqlTemplate GeneratedIdUpsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            return new SqlTemplate();
+        }
+
+        public virtual SqlTemplate GeneratedIdUpsertRangeSqlBuilder<TEntity>() where TEntity : class
+        {
+            return new(SqlDialectStrategy.Placeholder, string.Empty, SqlDialectStrategy.Placeholder);
+        }
+
         public abstract SqlTemplate ExistsSqlBuilder<TEntity>() where TEntity : class;
 
         public virtual SqlTemplate CountSqlBuilder<TEntity>() where TEntity : class

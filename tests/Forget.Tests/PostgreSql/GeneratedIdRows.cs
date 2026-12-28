@@ -1,4 +1,5 @@
 using Dapper;
+using Forget.Core.Models;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Data;
@@ -149,5 +150,48 @@ namespace Forget.Tests.PostgreSql
         public int Id { get; set; }
 
         public string Name { get; set; } = string.Empty;
+    }
+
+    /// <summary>The database generates the key of the row and the one <c>Upsert</c> looks it up by.</summary>
+    [Table("GeneratedPublicId", Schema = "dbo")]
+    internal sealed class GeneratedPublicIdRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        [UpsertKey]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public Guid PublicId { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+        public int Stock { get; set; }
+    }
+
+    /// <summary>A key that is not a number, with a natural key.</summary>
+    [Table("GeneratedPublicId", Schema = "dbo")]
+    internal sealed class GeneratedPublicKeyRow
+    {
+        [Key]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public Guid PublicId { get; set; }
+
+        [UpsertKey]
+        public string Name { get; set; } = string.Empty;
+
+        public int Stock { get; set; }
+    }
+
+    /// <summary>An upsert key declared as generated on a column whose values repeat.</summary>
+    [Table("GeneratedTypes", Schema = "dbo")]
+    internal sealed class GeneratedRepeatedRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        [UpsertKey]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Number { get; set; }
+
+        public string? Note { get; set; }
     }
 }

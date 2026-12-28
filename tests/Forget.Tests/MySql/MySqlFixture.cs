@@ -162,6 +162,7 @@ namespace Forget.Tests.MySql
                 CREATE TABLE `GeneratedLong` (`Number` BIGINT AUTO_INCREMENT PRIMARY KEY, `Name` VARCHAR(50) NOT NULL) AUTO_INCREMENT = 5000000000;
                 CREATE TABLE `GeneratedUuid` (`Id` CHAR(36) DEFAULT (UUID()) PRIMARY KEY, `Name` VARCHAR(50) NOT NULL);
                 CREATE TABLE `GeneratedUuidShort` (`Id` BIGINT UNSIGNED DEFAULT (UUID_SHORT()) PRIMARY KEY, `Name` VARCHAR(50) NOT NULL);
+                CREATE TABLE `GeneratedPublicId` (`Id` INT AUTO_INCREMENT PRIMARY KEY, `PublicId` CHAR(36) NOT NULL DEFAULT (UUID()) UNIQUE, `Name` VARCHAR(50) NOT NULL UNIQUE, `Stock` INT NOT NULL);
                 CREATE TABLE `GeneratedTypes` (`Id` INT AUTO_INCREMENT PRIMARY KEY, `Number` INT NULL, `Price` DECIMAL(10,2) NULL, `Moment` DATETIME NULL, `Flag` TINYINT(1) NULL, `Data` BLOB NULL, `Note` VARCHAR(50) NULL);
                 """;
             await generatedCommand.ExecuteNonQueryAsync();

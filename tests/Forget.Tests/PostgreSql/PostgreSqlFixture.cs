@@ -119,6 +119,7 @@ namespace Forget.Tests.PostgreSql
                 CREATE TABLE dbo."BinaryRow" ("Id" INTEGER PRIMARY KEY, "Hash" BYTEA, "Data" BYTEA);
                 CREATE TABLE dbo."GeneratedLong" ("Number" BIGINT GENERATED ALWAYS AS IDENTITY (START WITH 5000000000) PRIMARY KEY, "Name" TEXT NOT NULL);
                 CREATE TABLE dbo."GeneratedUuid" ("Id" UUID DEFAULT gen_random_uuid() PRIMARY KEY, "Name" TEXT NOT NULL);
+                CREATE TABLE dbo."GeneratedPublicId" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "PublicId" UUID NOT NULL DEFAULT gen_random_uuid() UNIQUE, "Name" TEXT NOT NULL UNIQUE, "Stock" INTEGER NOT NULL);
                 CREATE TABLE dbo."GeneratedByTrigger" ("Id" INTEGER PRIMARY KEY, "Name" TEXT NOT NULL);
                 CREATE SEQUENCE dbo.generated_by_trigger START WITH 700;
                 CREATE FUNCTION dbo.set_generated_id() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."Id" := nextval('dbo.generated_by_trigger'); RETURN NEW; END $$;
