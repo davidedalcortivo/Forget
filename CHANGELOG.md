@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Every package now contains a build for .NET 10 next to the one for .NET 8, and NuGet picks the right one. A project
+  that targets .NET 8 or .NET 9 uses the .NET 8 build, with the same drivers as before.
+
+### Changed
+
+- In a project that targets .NET 10 or later, Forget.PostgreSql now depends on Npgsql 11.0.0 (it was 10.0.4) and
+  Forget.SqlServer on Microsoft.Data.SqlClient 8.0.0 (it was 7.1.2). They are new major versions: the release notes of
+  [Npgsql](https://www.npgsql.org/doc/release-notes/11.0.html) and
+  [Microsoft.Data.SqlClient](https://github.com/dotnet/SqlClient/releases/tag/v8.0.0) list the changes that can affect
+  your own code or connection string. If such a project also references one of these packages directly, it needs a
+  change:
+  - Microsoft.Data.SqlClient 7.x: update it to 8.0.0 or remove it, otherwise the restore fails with NU1605. Its
+    companion packages, such as Microsoft.Data.SqlClient.Extensions.Azure, must be updated to 8.0.0 too (NU1107).
+  - Npgsql 10.x: update it to 11.0.0 or remove it, otherwise the restore fails with NU1605.
+  - Npgsql.DependencyInjection: remove it, because Npgsql 11 already contains it and the calls to
+    `AddNpgsqlDataSource` become ambiguous (CS0121).
+- In the same projects, Forget.SqlServer also depends on Microsoft.Bcl.Cryptography 10.0.16, because
+  Microsoft.Data.SqlClient 8.0.0 asks for a version affected by CVE-2026-128145.
+
 ## [2.5.0] - 2026-12-28
 
 No API changes: a fix to the async methods and dependency updates.
