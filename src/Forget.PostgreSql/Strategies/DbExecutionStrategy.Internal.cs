@@ -20,7 +20,7 @@ namespace Forget.PostgreSql.Strategies
                 if (sync)
                     semaphore.Wait(cancellationToken);
                 else
-                    await semaphore.WaitAsync(cancellationToken);
+                    await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
 
                 try
                 {
@@ -29,7 +29,7 @@ namespace Forget.PostgreSql.Strategies
                     if (columns is null)
                     {
                         DbCommandInfo command = dbCommandStrategy.GetColumnsCommand<TEntity>(connection);
-                        columns = await QueryImplAsync<DbColumnInfo>(connection, sync, command, null, null, commandTimeout, cancellationToken);
+                        columns = await QueryImplAsync<DbColumnInfo>(connection, sync, command, null, null, commandTimeout, cancellationToken).ConfigureAwait(false);
 
                         DbColumnInfoCache<TEntity>.Add(connectionId, columns);
                     }

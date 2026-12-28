@@ -24,7 +24,7 @@ namespace Forget.Oracle.Strategies
                 if (sync)
                     semaphore.Wait(cancellationToken);
                 else
-                    await semaphore.WaitAsync(cancellationToken);
+                    await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
 
                 try
                 {
@@ -42,7 +42,7 @@ namespace Forget.Oracle.Strategies
                                 if (sync)
                                     _connection.Open();
                                 else
-                                    await _connection.OpenAsync(cancellationToken);
+                                    await _connection.OpenAsync(cancellationToken).ConfigureAwait(false);
                             }
 
                             DbCommandInfo command = dbCommandStrategy.GetColumnsCommand<TEntity>(_connection);
@@ -67,7 +67,7 @@ namespace Forget.Oracle.Strategies
                             if (sync)
                                 _ = oracleCommand.ExecuteNonQuery();
                             else
-                                _ = await oracleCommand.ExecuteNonQueryAsync(cancellationToken);
+                                _ = await oracleCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
                             string json = ((OracleClob)resultParameter.Value).Value;
                             columns = (JsonSerializer.Deserialize<List<DbColumnInfo>>(json, _jsonOptions) ?? [])
@@ -82,7 +82,7 @@ namespace Forget.Oracle.Strategies
                                 if (sync)
                                     _connection.Close();
                                 else
-                                    await _connection.CloseAsync();
+                                    await _connection.CloseAsync().ConfigureAwait(false);
                             }
                         }
                     }

@@ -5,6 +5,40 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] - 2026-12-28
+
+No API changes: a fix to the async methods and dependency updates.
+
+### Fixed
+
+- An async method called with a blocking wait (`.Result`, `.Wait()` or `.GetAwaiter().GetResult()`) on a thread that has
+  a synchronization context, such as the UI thread of a WPF or Windows Forms application, could block forever. Every
+  `await` inside the library now uses `ConfigureAwait(false)`, and the build fails if one is missing.
+- Forget.MySql brought in a version of MySqlConnector affected by three vulnerabilities in how it authenticates and
+  checks the server's certificate, two of high severity (GHSA-7mx5-fvfm-f6jj and GHSA-w59r-f6h9-v29h) and one of
+  medium severity (GHSA-jx6c-6rxp-3j2m). They are fixed only in MySqlConnector 3.1.0, which it now depends on.
+- In a project that targets .NET 8 or .NET 9, Forget.Oracle and Forget.SqlServer 2.4.5 brought in packages affected by
+  two high severity denial of service vulnerabilities published in December 2026. Both brought in
+  Microsoft.Bcl.Cryptography 10.0.14 (CVE-2026-128145), and Forget.Oracle also System.Text.Json 10.0.9
+  (CVE-2026-128145 and CVE-2026-136570). The versions they bring in now are not affected.
+
+### Changed
+
+- Forget.Core: Dapper 2.1.100 (it was 2.1.89).
+- Forget.MySql: MySqlConnector 3.1.0 (it was 2.6.2). This is a new major version of the driver: its
+  [release notes](https://github.com/mysql-net/MySqlConnector/releases) list the changes that can affect your own code
+  or connection string. If your project references MySqlConnector 2.x directly, update that reference to 3.1.0 or
+  remove it, otherwise the restore fails with NU1605.
+- Forget.Oracle: Oracle.ManagedDataAccess.Core 23.26.401 (it was 23.26.400) and System.Security.Cryptography.Pkcs
+  10.0.16 (it was 10.0.14). It also depends on System.Text.Json 10.0.16, because Oracle.ManagedDataAccess.Core still
+  asks for an affected version.
+- Forget.PostgreSql: Npgsql 10.0.4 (it was 10.0.3).
+- Forget.SqlServer: Microsoft.Data.SqlClient 7.1.2 (it was 7.1.1). It no longer depends on
+  System.Security.Cryptography.Pkcs directly, because Microsoft.Data.SqlClient now asks for a version that is not
+  affected by CVE-2026-84008 and CVE-2026-70162.
+- When a multi-row write fails, the rollback no longer receives the caller's cancellation token. The outcome is the
+  same as before: the transaction was already rolled back when it was disposed.
+
 ## [2.4.5] - 2026-10-31
 
 No code changes: a dependency fix.
@@ -492,6 +526,7 @@ Initial release.
   syntax constraints (e.g. Oracle's `UNION ALL`/`DUAL`-based multi-row insert with automatic per-column cast
   discovery, since Oracle has no native `VALUES (...), (...)` syntax).
 
+[2.5.0]: https://github.com/davidedalcortivo/Forget/releases/tag/v2.5.0
 [2.4.5]: https://github.com/davidedalcortivo/Forget/releases/tag/v2.4.5
 [2.4.4]: https://github.com/davidedalcortivo/Forget/releases/tag/v2.4.4
 [2.4.3]: https://github.com/davidedalcortivo/Forget/releases/tag/v2.4.3

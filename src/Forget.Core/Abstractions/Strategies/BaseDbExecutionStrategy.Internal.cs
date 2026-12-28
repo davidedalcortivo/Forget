@@ -29,7 +29,7 @@ namespace Forget.Core.Abstractions.Strategies
             if (sync)
                 return connection.Query<TEntity>(command.Sql, command.Parameters, transaction, true, commandTimeout).AsList();
 
-            return (await connection.QueryAsync<TEntity>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken))).AsList();
+            return (await connection.QueryAsync<TEntity>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false)).AsList();
         }
 
         protected virtual async Task<TEntity> QueryFirstImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
@@ -39,7 +39,7 @@ namespace Forget.Core.Abstractions.Strategies
             if (sync)
                 return connection.QueryFirst<TEntity>(command.Sql, command.Parameters, transaction, commandTimeout);
 
-            return await connection.QueryFirstAsync<TEntity>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken));
+            return await connection.QueryFirstAsync<TEntity>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
 
         protected virtual async Task<TEntity?> QueryFirstOrDefaultImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
@@ -49,7 +49,7 @@ namespace Forget.Core.Abstractions.Strategies
             if (sync)
                 return connection.QueryFirstOrDefault<TEntity?>(command.Sql, command.Parameters, transaction, commandTimeout);
 
-            return await connection.QueryFirstOrDefaultAsync<TEntity?>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken));
+            return await connection.QueryFirstOrDefaultAsync<TEntity?>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
 
         protected virtual async Task<TEntity> QuerySingleImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
@@ -59,7 +59,7 @@ namespace Forget.Core.Abstractions.Strategies
             if (sync)
                 return connection.QuerySingle<TEntity>(command.Sql, command.Parameters, transaction, commandTimeout);
 
-            return await connection.QuerySingleAsync<TEntity>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken));
+            return await connection.QuerySingleAsync<TEntity>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
 
         protected virtual async Task<TEntity?> QuerySingleOrDefaultImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
@@ -69,7 +69,7 @@ namespace Forget.Core.Abstractions.Strategies
             if (sync)
                 return connection.QuerySingleOrDefault<TEntity?>(command.Sql, command.Parameters, transaction, commandTimeout);
 
-            return await connection.QuerySingleOrDefaultAsync<TEntity?>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken));
+            return await connection.QuerySingleOrDefaultAsync<TEntity?>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
 
         protected virtual async Task<IReadOnlyList<TEntity>> QueryByIdRangeImplAsync<TEntity>(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, int idCount, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
@@ -85,7 +85,7 @@ namespace Forget.Core.Abstractions.Strategies
 
             foreach (DbCommandInfo command in commands)
             {
-                IReadOnlyList<TEntity> entities = await QueryImplAsync<TEntity>(connection, sync, command, null, transaction, commandTimeout, cancellationToken);
+                IReadOnlyList<TEntity> entities = await QueryImplAsync<TEntity>(connection, sync, command, null, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
 
                 foreach (TEntity entity in entities)
                 {
@@ -109,7 +109,7 @@ namespace Forget.Core.Abstractions.Strategies
 
             foreach (DbCommandInfo command in commands)
             {
-                IReadOnlyList<TEntity> entities = await QueryImplAsync<TEntity>(connection, sync, command, null, transaction, commandTimeout, cancellationToken);
+                IReadOnlyList<TEntity> entities = await QueryImplAsync<TEntity>(connection, sync, command, null, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
 
                 foreach (TEntity entity in entities)
                 {
@@ -128,7 +128,7 @@ namespace Forget.Core.Abstractions.Strategies
             if (sync)
                 return connection.Execute(command.Sql, command.Parameters, transaction, commandTimeout);
 
-            return await connection.ExecuteAsync(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken));
+            return await connection.ExecuteAsync(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
 
         protected virtual async Task<int> ExecuteRangeImplAsync(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken)
@@ -152,7 +152,7 @@ namespace Forget.Core.Abstractions.Strategies
                     if (sync)
                         connection.Open();
                     else
-                        await connection.OpenAsync(cancellationToken);
+                        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
                 }
 
                 if (ownsTransaction)
@@ -160,20 +160,20 @@ namespace Forget.Core.Abstractions.Strategies
                     if (sync)
                         tempTransaction = connection.BeginTransaction();
                     else
-                        tempTransaction = await connection.BeginTransactionAsync(cancellationToken);
+                        tempTransaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
                 }
 
                 _transaction ??= tempTransaction!;
 
                 foreach (DbCommandInfo command in commands)
-                    result += await ExecuteImplAsync(connection, sync, command, _transaction, commandTimeout, cancellationToken);
+                    result += await ExecuteImplAsync(connection, sync, command, _transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
 
                 if (ownsTransaction)
                 {
                     if (sync)
                         _transaction.Commit();
                     else
-                        await _transaction.CommitAsync(cancellationToken);
+                        await _transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 }
             }
             catch
@@ -185,7 +185,7 @@ namespace Forget.Core.Abstractions.Strategies
                         if (sync)
                             _transaction.Rollback();
                         else
-                            await _transaction.RollbackAsync(cancellationToken);
+                            await _transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
                     }
                 }
                 catch
@@ -202,7 +202,7 @@ namespace Forget.Core.Abstractions.Strategies
                     if (sync)
                         tempTransaction.Dispose();
                     else
-                        await tempTransaction.DisposeAsync();
+                        await tempTransaction.DisposeAsync().ConfigureAwait(false);
                 }
 
                 if (ownsConnection)
@@ -210,7 +210,7 @@ namespace Forget.Core.Abstractions.Strategies
                     if (sync)
                         connection.Close();
                     else
-                        await connection.CloseAsync();
+                        await connection.CloseAsync().ConfigureAwait(false);
                 }
             }
 
@@ -224,7 +224,7 @@ namespace Forget.Core.Abstractions.Strategies
             if (sync)
                 return connection.ExecuteScalar<TProperty?>(command.Sql, command.Parameters, transaction, commandTimeout);
 
-            return await connection.ExecuteScalarAsync<TProperty?>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken));
+            return await connection.ExecuteScalarAsync<TProperty?>(new CommandDefinition(command.Sql, command.Parameters, transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
     }
 }

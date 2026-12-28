@@ -16,7 +16,7 @@ namespace Forget.SqlServer.Strategies
             EnsureTransaction(connection, transaction);
 
             DbCommandInfo command = dbCommandStrategy.UpsertCommand(connection, entity);
-            return await ExecuteRangeImplAsync(connection, sync, [command], transaction, commandTimeout, cancellationToken);
+            return await ExecuteRangeImplAsync(connection, sync, [command], transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
     }
 }
