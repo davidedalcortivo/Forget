@@ -47,6 +47,35 @@ namespace Forget.SqlServer.Strategies
             return new(sql, parameters);
         }
 
+        protected override List<DbCommandInfo> BuildGeneratedIdInsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize, string parameterIndentation) where TEntity : class
+        {
+            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() != GeneratedIdSource.OutputParameter)
+                return base.BuildGeneratedIdInsertRangeCommands(entities, batchSize, parameterIndentation);
+
+            ArgumentNullException.ThrowIfNull(entities);
+
+            TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
+            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
+            SqlTemplate insertRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdInsertRangeSql;
+
+            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchStart, start, end, parameters) =>
+            {
+                StringBuilder sqlBuffer = new();
+
+                for (int j = start; j < end; j++)
+                {
+                    sqlBuffer.Append("        (");
+                    sqlBuffer.Append(j - batchStart);
+                    sqlBuffer.Append(", ");
+                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, entityArray[j], j - batchStart);
+                    sqlBuffer.Append(')');
+                    sqlBuffer.AppendSeparator(j, end, false);
+                }
+
+                return insertRangeSql.Render(sqlBuffer);
+            }, string.Empty, string.Empty);
+        }
+
         private List<DbCommandInfo> BuildUpsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize, int chunkSize, SqlTemplate sqlTemplate, bool updateOnly) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);

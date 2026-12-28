@@ -181,26 +181,12 @@ namespace Forget.Core.Abstractions.Strategies
         {
             ArgumentNullException.ThrowIfNull(entity);
 
-            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
-
-            StringBuilder sqlBuffer = new();
             DynamicParameters parameters = new();
-
-            for (int i = 0; i < insertProperties.Length; i++)
-            {
-                string parameterName = insertProperties[i].Name;
-                object? parameterValue = propertyGettersByPropertyName[parameterName](entity);
-
-                sqlBuffer.Append("    ");
-                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, insertProperties[i].PropertyType);
-                sqlBuffer.AppendSeparator(i, insertProperties.Length, false);
-            }
+            string sql = SqlBuilderCache<TEntity, TStrategy>.InsertSql.Render(RenderInsertParameters(parameters, entity, string.Empty, "    "));
 
             if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.OutputParameter)
-                AddGeneratedIdParameter(parameters, EntityInfoCache<TEntity>.IdProperty.PropertyType);
+                AddGeneratedIdParameter(parameters, SqlTranslationContext.GeneratedIdParameterName, EntityInfoCache<TEntity>.IdProperty.PropertyType);
 
-            string sql = SqlBuilderCache<TEntity, TStrategy>.InsertSql.Render(sqlBuffer);
             return new(sql, parameters);
         }
 
@@ -280,8 +266,11 @@ namespace Forget.Core.Abstractions.Strategies
 
         public abstract IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class;
 
-        public virtual IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
+        public virtual IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
+            if (populateIds)
+                return BuildGeneratedIdInsertRangeCommands(entities, batchSize, "    ");
+
             ArgumentNullException.ThrowIfNull(entities);
 
             TEntity[] entityArray = entities as TEntity[] ?? [.. entities];

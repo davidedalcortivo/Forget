@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   inserted or updated. An entity whose key is not marked is written exactly as before. The key can't be read back, and
   the entity keeps the value it had, on MySQL when it is not an `AUTO_INCREMENT` number, on Oracle when the property is not
   a number, a `string` or a `byte[]`, and on SQL Server when it is a number that comes from a sequence.
+- `InsertRange` and `InsertRangeAsync` have a new optional parameter, `populateIds`. With `true`, they set on each entity
+  the key the database generated for it, once every row has been written. The key must be marked with
+  `[DatabaseGenerated]` and have a setter. When the database can't give the keys back, the call fails and rolls back its
+  own transaction. It is `false` by default because it usually takes longer: with a local database, 2,000 rows of 7
+  columns went from about 55 to 225 ms on MySQL, from 90 to 110 on Oracle, from 50 to 130 on PostgreSQL and from 45 to 70
+  on SQL Server. `InsertRangeCommands` has the same parameter.
 - Every package now contains a build for .NET 10 next to the one for .NET 8, and NuGet picks the right one. A project
   that targets .NET 8 or .NET 9 uses the .NET 8 build, with the same drivers as before.
 
@@ -38,10 +44,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `InsertCommand` and `UpsertCommand` return the statement that `Insert` and `Upsert` run, so for an entity with a
   generated key it also contains the part that reads the key back. On Oracle, `UpsertCommand` then returns a PL/SQL
   block instead of a `MERGE`: executing it returns -1, and the number of rows is in the output parameter `p_1`.
+- In `InsertRange`, `InsertRangeAsync` and `InsertRangeCommands`, `populateIds` comes right after the entities. Code that
+  passes `batchSize` or the transaction by position, such as `InsertRange(products, 100)`, no longer compiles: pass them
+  by name, `InsertRange(products, batchSize: 100)`.
 - `UpdateRange`, `InsertRange` and `UpsertRange` are much faster on Oracle and SQL Server. With a local database, 500 rows
-  of 7 columns with some nulls and decimals went from 300-650 to about 30 ms on Oracle, after the first few calls, and
-  from 280-380 to about 15 ms on SQL Server. Inserting 10,000 rows for the first time went from 7.4 to 2.5 s and from 6.3
-  to 0.4 s. What changed:
+  of 7 columns with some nulls and decimals went from 300-650 to about 30 ms on Oracle, after about ten calls of that
+  size, and from 280-380 to about 15 ms on SQL Server. Inserting 10,000 rows for the first time went from 7.4 to 2.5 s
+  and from 6.3 to 0.4 s. What changed:
   - The rows of a column declare the same type. A null was sent as text, and SqlClient declares a decimal with the digits
     of its value and a `byte[]` with its length, so almost every call had to be compiled again. The values written are the
     same.

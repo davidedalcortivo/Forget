@@ -29,22 +29,7 @@ namespace Forget.MySql.Strategies
                 return new(updateInsertSql, parameters);
             }
 
-            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
-
-            StringBuilder sqlBuffer = new();
-
-            for (int i = 0; i < insertProperties.Length; i++)
-            {
-                string parameterName = insertProperties[i].Name;
-                object? parameterValue = propertyGettersByPropertyName[parameterName](entity);
-
-                sqlBuffer.Append("    ");
-                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, insertProperties[i].PropertyType);
-                sqlBuffer.AppendSeparator(i, insertProperties.Length, false);
-            }
-
-            string sql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertSql.Render(sqlBuffer);
+            string sql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertSql.Render(RenderInsertParameters(parameters, entity, string.Empty, "    "));
             return new(sql, parameters);
         }
 

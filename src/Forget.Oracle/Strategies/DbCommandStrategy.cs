@@ -26,7 +26,7 @@ namespace Forget.Oracle.Strategies
 
             if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.OutputParameter)
             {
-                AddGeneratedIdParameter(parameters, EntityInfoCache<TEntity>.IdProperty.PropertyType);
+                AddGeneratedIdParameter(parameters, SqlTranslationContext.GeneratedIdParameterName, EntityInfoCache<TEntity>.IdProperty.PropertyType);
                 parameters.Add(SqlTranslationContext.AffectedRowsParameterName, null, DbType.Int32, ParameterDirection.Output);
 
                 string updateInsertSql = RenderUpdateInsertSql(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertSql, parameters, entity, string.Empty, "        ", "            ");
@@ -60,8 +60,11 @@ namespace Forget.Oracle.Strategies
             return BuildUpsertRangeCommands(connection, entities, EntityInfoCache<TEntity>.Properties, batchSize, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql, "    ");
         }
 
-        public override IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
+        public override IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
+            if (populateIds)
+                return BuildGeneratedIdInsertRangeCommands(entities, batchSize, "        ");
+
             return BuildUpsertRangeCommands(connection, entities, EntityInfoCache<TEntity>.InsertProperties, batchSize, SqlBuilderCache<TEntity, SqlBuilderStrategy>.InsertRangeSql, string.Empty);
         }
 

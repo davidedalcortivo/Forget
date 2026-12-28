@@ -138,6 +138,16 @@ namespace Forget.Tests.SqlServer
         public string Name { get; set; } = string.Empty;
     }
 
+    /// <summary>An identity that decreases, in a table that stores its rows by name.</summary>
+    [Table("GeneratedDescending", Schema = "dbo")]
+    internal sealed class GeneratedDescendingRow
+    {
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
     [Table("GeneratedTypes", Schema = "dbo")]
     internal sealed class GeneratedTypesRow
     {

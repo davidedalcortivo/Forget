@@ -2,11 +2,7 @@
 using Forget.Core.Abstractions.Strategies;
 using Forget.Core.Caching;
 using Forget.Core.Models;
-using Forget.Core.Utilities;
-using System.Collections.Immutable;
 using System.Data.Common;
-using System.Reflection;
-using System.Text;
 
 
 namespace Forget.SqlServer.Strategies
@@ -25,7 +21,7 @@ namespace Forget.SqlServer.Strategies
             string sql = RenderUpdateInsertSql(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertSql, parameters, entity, string.Empty, "    ", "        ");
 
             if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.OutputParameter)
-                AddGeneratedIdParameter(parameters, EntityInfoCache<TEntity>.IdProperty.PropertyType);
+                AddGeneratedIdParameter(parameters, SqlTranslationContext.GeneratedIdParameterName, EntityInfoCache<TEntity>.IdProperty.PropertyType);
 
             return new(sql, parameters);
         }

@@ -184,6 +184,8 @@ namespace Forget.Tests.SqlServer
                 CREATE TABLE dbo.GeneratedGuidAudited (Id UNIQUEIDENTIFIER DEFAULT NEWID() PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
                 CREATE TABLE dbo.GeneratedTypes (Id INT IDENTITY(1,1) PRIMARY KEY, Number INT NULL, Price DECIMAL(10,2) NULL, Moment DATETIME2 NULL, Flag BIT NULL, Data VARBINARY(MAX) NULL, Note NVARCHAR(50) NULL);
                 CREATE TABLE dbo.GeneratedInstead (Id INT IDENTITY(1,1) PRIMARY KEY, Name NVARCHAR(50) NOT NULL);
+                CREATE TABLE dbo.GeneratedDescending (Id INT IDENTITY(100000,-3) PRIMARY KEY NONCLUSTERED, Name NVARCHAR(50) NOT NULL);
+                CREATE CLUSTERED INDEX IX_GeneratedDescending ON dbo.GeneratedDescending (Name DESC);
                 CREATE USER insert_only WITHOUT LOGIN;
                 GRANT INSERT ON dbo.GeneratedInt TO insert_only;
                 GRANT INSERT ON dbo.GeneratedGuid TO insert_only;

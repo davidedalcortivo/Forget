@@ -124,7 +124,7 @@ namespace Forget.Tests.PostgreSql
                 CREATE FUNCTION dbo.set_generated_id() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW."Id" := nextval('dbo.generated_by_trigger'); RETURN NEW; END $$;
                 CREATE TRIGGER set_generated_id BEFORE INSERT ON dbo."GeneratedByTrigger" FOR EACH ROW EXECUTE FUNCTION dbo.set_generated_id();
                 CREATE TABLE dbo."GeneratedSkipped" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Name" TEXT NOT NULL);
-                CREATE FUNCTION dbo.skip_row() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
+                CREATE FUNCTION dbo.skip_row() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW."Name" LIKE 'kept%' THEN RETURN NEW; END IF; RETURN NULL; END $$;
                 CREATE TRIGGER skip_row BEFORE INSERT ON dbo."GeneratedSkipped" FOR EACH ROW EXECUTE FUNCTION dbo.skip_row();
                 CREATE TABLE dbo."GeneratedUnchanged" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Name" TEXT NOT NULL);
                 CREATE TRIGGER skip_unchanged BEFORE UPDATE ON dbo."GeneratedUnchanged" FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();

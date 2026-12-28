@@ -69,6 +69,38 @@ namespace Forget.Core.Abstractions.Strategies
             return ([.. entitiesByHasKey[true]], [.. entitiesByHasKey[false]]);
         }
 
+        protected virtual void EnsureGeneratedId<TEntity>() where TEntity : class
+        {
+            PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
+
+            if (EntityInfoCache<TEntity>.GeneratedIdSetter is null)
+                throw new InvalidOperationException($"The keys of the entity '{typeof(TEntity).Name}' can't be populated: the property '{idProperty.Name}' must be marked with [DatabaseGenerated] and have a setter.");
+
+            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.None)
+                throw new InvalidOperationException($"The keys of the entity '{typeof(TEntity).Name}' can't be populated: this database can't return the property '{idProperty.Name}' of type '{idProperty.PropertyType}'.");
+        }
+
+        protected virtual StringBuilder RenderInsertParameters<TEntity>(DynamicParameters parameters, TEntity entity, string parameterSuffix, string indentation) where TEntity : class
+        {
+            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
+            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
+
+            StringBuilder sqlBuffer = new();
+
+            for (int i = 0; i < insertProperties.Length; i++)
+            {
+                string propertyName = insertProperties[i].Name;
+                string parameterName = $"{propertyName}{parameterSuffix}";
+                object? parameterValue = propertyGettersByPropertyName[propertyName](entity);
+
+                sqlBuffer.Append(indentation);
+                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, insertProperties[i].PropertyType);
+                sqlBuffer.AppendSeparator(i, insertProperties.Length, false);
+            }
+
+            return sqlBuffer;
+        }
+
         protected virtual string RenderUpdateInsertSql<TEntity>(SqlTemplate sqlTemplate, DynamicParameters parameters, TEntity entity, string parameterSuffix, string updateIndentation, string insertIndentation) where TEntity : class
         {
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
@@ -141,7 +173,40 @@ namespace Forget.Core.Abstractions.Strategies
             }, string.Empty, string.Empty);
         }
 
-        protected virtual void AddGeneratedIdParameter(DynamicParameters parameters, Type idType)
+        protected virtual List<DbCommandInfo> BuildGeneratedIdInsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize, string parameterIndentation) where TEntity : class
+        {
+            ArgumentNullException.ThrowIfNull(entities);
+            EnsureGeneratedId<TEntity>();
+
+            TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
+            PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
+            SqlTemplate insertSql = SqlBuilderCache<TEntity, TStrategy>.GeneratedIdInsertSql;
+            SqlTemplate insertRangeSql = SqlBuilderCache<TEntity, TStrategy>.GeneratedIdInsertRangeSql;
+            bool useOutputParameter = SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.OutputParameter;
+
+            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchStart, start, end, parameters) =>
+            {
+                StringBuilder sqlBuffer = new();
+
+                for (int j = start; j < end; j++)
+                {
+                    string parameterSuffix = $"_{j - batchStart}";
+                    string idParameterName = $"{idProperty.Name}{parameterSuffix}";
+
+                    sqlBuffer.Append(insertSql.Render(RenderInsertParameters(parameters, entityArray[j], parameterSuffix, parameterIndentation), SqlDialectStrategy.RenderParameter(idParameterName)));
+
+                    if (useOutputParameter)
+                        AddGeneratedIdParameter(parameters, idParameterName, idProperty.PropertyType);
+
+                    if (j < end - 1)
+                        sqlBuffer.AppendLine();
+                }
+
+                return insertRangeSql.Render(sqlBuffer);
+            }, string.Empty, string.Empty);
+        }
+
+        protected virtual void AddGeneratedIdParameter(DynamicParameters parameters, string parameterName, Type idType)
         {
             (DbType dbType, int? size) = idType switch
             {
@@ -150,7 +215,7 @@ namespace Forget.Core.Abstractions.Strategies
                 _ => (DbType.Decimal, (int?)null)
             };
 
-            parameters.Add(SqlTranslationContext.GeneratedIdParameterName, null, dbType, ParameterDirection.Output, size);
+            parameters.Add(parameterName, null, dbType, ParameterDirection.Output, size);
         }
 
         protected virtual (string?, DynamicParameters?) Translate<TEntity>(Expression<Func<TEntity, bool>>? predicate, DynamicParameters? parameters) where TEntity : class

@@ -25,7 +25,7 @@ namespace Forget.Oracle.Extensions
         /// <para>
         /// This is distinct from <c>LoadDbCache</c>/<c>LoadDbCacheAsync</c>, which additionally reads
         /// metadata from the database. Only <see cref="UpdateRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>,
-        /// <see cref="InsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>, and
+        /// <see cref="InsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/>, and
         /// <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/> require that metadata to have
         /// already been loaded; the other commands in this class do not.
         /// </para>
@@ -997,6 +997,11 @@ namespace Forget.Oracle.Extensions
         /// <typeparam name="TEntity">The entity type to insert.</typeparam>
         /// <param name="connection">The connection used to build the commands.</param>
         /// <param name="entities">The entities to insert.</param>
+        /// <param name="populateIds">
+        /// <see langword="true"/> to build commands that also return the key the database generates for each entity, in
+        /// the order of <paramref name="entities"/>, as <c>InsertRange</c> does to set it on them. It requires the key to
+        /// be marked with <see cref="DatabaseGeneratedAttribute"/> and to have a setter.
+        /// </param>
         /// <param name="batchSize">
         /// The maximum number of entities inserted by a single command. When less than or equal to zero, every
         /// entity is inserted by a single command.
@@ -1020,12 +1025,14 @@ namespace Forget.Oracle.Extensions
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
         /// <exception cref="InvalidOperationException">
-        /// The metadata for <typeparamref name="TEntity"/> has not been loaded on <paramref name="connection"/>.
+        /// The metadata for <typeparamref name="TEntity"/> has not been loaded on <paramref name="connection"/>, or
+        /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
+        /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
+        public static IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, batchSize, 0);
+            return DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, populateIds, batchSize, 0);
         }
 
         /// <summary>

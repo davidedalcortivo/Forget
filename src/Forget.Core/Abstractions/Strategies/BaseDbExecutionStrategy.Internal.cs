@@ -161,13 +161,19 @@ namespace Forget.Core.Abstractions.Strategies
 
         protected virtual async Task<(int, object?)> QueryGeneratedIdImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
+            (int rows, List<object?> ids) = await QueryGeneratedIdsImplAsync<TEntity>(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            return (rows, ids.LastOrDefault(x => x is not null and not DBNull));
+        }
+
+        protected virtual async Task<(int, List<object?>)> QueryGeneratedIdsImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        {
             EnsureTransaction(connection, transaction);
 
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
             string idColumnName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName[idProperty.Name];
             CommandDefinition commandDefinition = new(command.Sql, GetParameters(command), transaction, commandTimeout, cancellationToken: cancellationToken);
             DbDataReader reader;
-            object? id = null;
+            List<object?> ids = [];
 
             if (sync)
                 reader = (DbDataReader)connection.ExecuteReader(commandDefinition);
@@ -180,12 +186,16 @@ namespace Forget.Core.Abstractions.Strategies
                 {
                     bool isId = reader.FieldCount == 1 && reader.GetName(0) == idColumnName;
                     Func<DbDataReader, object>? parser = isId ? reader.GetRowParser(idProperty.PropertyType) : null;
+                    int idCount = ids.Count;
 
                     while (sync ? reader.Read() : await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     {
-                        if (parser is not null && !reader.IsDBNull(0))
-                            id = parser(reader);
+                        if (parser is not null)
+                            ids.Add(reader.IsDBNull(0) ? DBNull.Value : parser(reader));
                     }
+
+                    if (isId && ids.Count == idCount)
+                        ids.Add(null);
                 }
                 while (sync ? reader.NextResult() : await reader.NextResultAsync(cancellationToken).ConfigureAwait(false));
 
@@ -194,7 +204,7 @@ namespace Forget.Core.Abstractions.Strategies
                 else
                     await reader.CloseAsync().ConfigureAwait(false);
 
-                return (reader.RecordsAffected, id);
+                return (reader.RecordsAffected, ids);
             }
             finally
             {
@@ -203,6 +213,11 @@ namespace Forget.Core.Abstractions.Strategies
                 else
                     await reader.DisposeAsync().ConfigureAwait(false);
             }
+        }
+
+        protected virtual async Task<(int, List<object?>)> ExecuteGeneratedIdsImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, int idCount, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        {
+            return await QueryGeneratedIdsImplAsync<TEntity>(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
         protected virtual void SetGeneratedId<TEntity>(TEntity entity, object? id) where TEntity : class
@@ -230,6 +245,41 @@ namespace Forget.Core.Abstractions.Strategies
 
                 return result;
             }, transaction, cancellationToken).ConfigureAwait(false);
+        }
+
+        protected virtual async Task<int> ExecuteGeneratedIdRangeImplAsync<TEntity>(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, TEntity[] entities, int batchSize, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        {
+            EnsureTransaction(connection, transaction);
+
+            if (commands.Count == 0)
+                return 0;
+
+            Type idType = EntityInfoCache<TEntity>.IdProperty.PropertyType;
+            List<object?> ids = new(entities.Length);
+
+            int result = await ExecuteInTransactionImplAsync(connection, sync, async x =>
+            {
+                int result = 0;
+
+                foreach (DbCommandInfo command in commands)
+                {
+                    int idCount = batchSize > 0 ? Math.Min(batchSize, entities.Length - ids.Count) : entities.Length;
+                    (int rows, List<object?> commandIds) = await ExecuteGeneratedIdsImplAsync<TEntity>(connection, sync, command, idCount, x, commandTimeout, cancellationToken).ConfigureAwait(false);
+
+                    if (commandIds.Count != idCount || commandIds.Contains(DBNull.Value))
+                        throw new InvalidOperationException($"The database didn't return the key of every row inserted for the entity '{typeof(TEntity).Name}'. The keys can only be populated when the database generates them, such as with an identity or auto-increment column.");
+
+                    ids.AddRange(commandIds.Select(x => x is null ? null : PropertyHelper.ConvertTo(idType, x)));
+                    result += rows;
+                }
+
+                return result;
+            }, transaction, cancellationToken).ConfigureAwait(false);
+
+            for (int i = 0; i < entities.Length; i++)
+                SetGeneratedId(entities[i], ids[i]);
+
+            return result;
         }
 
         protected virtual async Task<TResult> ExecuteInConnectionImplAsync<TResult>(DbConnection connection, bool sync, Func<Task<TResult>> execute, CancellationToken cancellationToken)

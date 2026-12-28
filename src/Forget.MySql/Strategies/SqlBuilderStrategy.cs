@@ -40,8 +40,7 @@ namespace Forget.MySql.Strategies
 
         public override SqlTemplate InsertSqlBuilder<TEntity>() where TEntity : class
         {
-            (string preamble, string epilogue) = BuildGeneratedIdSql<TEntity>();
-            return BuildInsertSql<TEntity>(preamble, string.Empty, epilogue);
+            return BuildInsertSql<TEntity>();
         }
 
         public override SqlTemplate UpsertSqlBuilder<TEntity>() where TEntity : class
@@ -98,6 +97,11 @@ namespace Forget.MySql.Strategies
         public override SqlTemplate UpdateInsertRangeSqlBuilder<TEntity>() where TEntity : class
         {
             return BuildUpdateInsertSql<TEntity>(true);
+        }
+
+        public override SqlTemplate GeneratedIdInsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            return BuildInsertSql<TEntity>();
         }
 
         public override SqlTemplate ExistsSqlBuilder<TEntity>() where TEntity : class

@@ -991,6 +991,11 @@ namespace Forget.SqlServer.Extensions
         /// <typeparam name="TEntity">The entity type to insert.</typeparam>
         /// <param name="connection">The connection used to build the commands.</param>
         /// <param name="entities">The entities to insert.</param>
+        /// <param name="populateIds">
+        /// <see langword="true"/> to build commands that also return the key the database generates for each entity, in
+        /// the order of <paramref name="entities"/>, as <c>InsertRange</c> does to set it on them. It requires the key to
+        /// be marked with <see cref="DatabaseGeneratedAttribute"/> and to have a setter.
+        /// </param>
         /// <param name="batchSize">
         /// The maximum number of entities inserted by a single command, capped according to SQL Server's limits of
         /// 1,000 rows per <c>INSERT ... VALUES</c> statement and roughly 2,100 parameters per command. When less than
@@ -1005,13 +1010,17 @@ namespace Forget.SqlServer.Extensions
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(this SqlConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
+        /// <exception cref="InvalidOperationException">
+        /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
+        /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
+        /// </exception>
+        public static IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(this SqlConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / insertProperties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / insertProperties.Length;
 
-            return DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, batchSize, SqlDialectStrategy.Instance.MaxInsertRowCount);
+            return DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, populateIds, batchSize, SqlDialectStrategy.Instance.MaxInsertRowCount);
         }
 
         /// <summary>

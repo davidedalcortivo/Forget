@@ -23,6 +23,12 @@ namespace Forget.MySql.Strategies
             return ($"DO LAST_INSERT_ID(0){terminator}", $"{terminator}{Environment.NewLine}SELECT{Environment.NewLine}    NULLIF({id}, 0) AS {RenderIdColumn<TEntity>()}");
         }
 
+        private SqlTemplate BuildInsertSql<TEntity>() where TEntity : class
+        {
+            (string preamble, string epilogue) = BuildGeneratedIdSql<TEntity>();
+            return BuildInsertSql<TEntity>(preamble, string.Empty, epilogue);
+        }
+
         private void AppendGeneratedId<TEntity>(StringBuilder sqlBuffer, string epilogue) where TEntity : class
         {
             if (epilogue.Length == 0)

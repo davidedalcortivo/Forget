@@ -140,6 +140,11 @@ namespace Forget.PostgreSql.Strategies
             return BuildUpdateInsertSql<TEntity>(string.Empty, string.Empty, string.Empty);
         }
 
+        public override SqlTemplate GeneratedIdInsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            return BuildInsertSql<TEntity>(string.Empty, string.Empty, BuildReturningSql<TEntity>());
+        }
+
         public override SqlTemplate ExistsSqlBuilder<TEntity>() where TEntity : class
         {
             StringBuilder sqlBuffer = new();

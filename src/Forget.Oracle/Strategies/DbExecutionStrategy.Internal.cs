@@ -18,6 +18,19 @@ namespace Forget.Oracle.Strategies
             return new ConfiguredParameters(command.Parameters, OracleCommandHelper.FetchLobsWithRows);
         }
 
+        protected override async Task<(int, List<object?>)> ExecuteGeneratedIdsImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, int idCount, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        {
+            string idName = EntityInfoCache<TEntity>.IdProperty.Name;
+            List<object?> ids = new(idCount);
+
+            await ExecuteImplAsync(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+
+            for (int i = 0; i < idCount; i++)
+                ids.Add(command.Parameters!.Get<object?>($"{idName}_{i}") ?? DBNull.Value);
+
+            return (idCount, ids);
+        }
+
         protected override async Task GetColumnsImplAsync<TEntity>(DbConnection connection, bool sync, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             string connectionId = SqlDialectStrategy.GetConnectionId(connection);

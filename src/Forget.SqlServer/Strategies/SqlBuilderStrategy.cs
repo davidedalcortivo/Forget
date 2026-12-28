@@ -260,6 +260,27 @@ namespace Forget.SqlServer.Strategies
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
         }
 
+        public override SqlTemplate GeneratedIdInsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() != GeneratedIdSource.ResultSet)
+                return new SqlTemplate();
+
+            string idColumn = RenderIdColumn<TEntity>();
+            string idParameter = SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName);
+
+            return BuildInsertSql<TEntity>(string.Empty, $"OUTPUT INSERTED.{idColumn} INTO {idParameter} ({idColumn}){Environment.NewLine}", string.Empty);
+        }
+
+        public override SqlTemplate GeneratedIdInsertRangeSqlBuilder<TEntity>() where TEntity : class
+        {
+            GeneratedIdSource generatedIdSource = SqlDialectStrategy.GetGeneratedIdSource<TEntity>();
+
+            if (generatedIdSource == GeneratedIdSource.None)
+                return new SqlTemplate();
+
+            return generatedIdSource == GeneratedIdSource.OutputParameter ? BuildIdentityInsertRangeSql<TEntity>() : BuildGeneratedIdInsertRangeSql<TEntity>();
+        }
+
         public override SqlTemplate ExistsSqlBuilder<TEntity>() where TEntity : class
         {
             StringBuilder sqlBuffer = new();
