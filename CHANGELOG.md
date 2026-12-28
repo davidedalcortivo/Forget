@@ -59,9 +59,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - On every provider, the parameters of the commands returned by the `*RangeCommands` methods are numbered from 0 in each
   command. If you read them by name, the second command now starts from `Name_0` too, not from `Name_500`. The SQL and its
   parameters still go together, so running the commands is the same as before.
-- On SQL Server, commands with more than 100 parameters send them by position instead of by name
-  (`SqlCommand.EnableOptimizedParameterBinding`), because the server looks up each name. A filter with a list of 2,000 ids
-  went from about 48 to 8 ms, and `GetByIdRange` and `DeleteRange` gain the same way.
+- On SQL Server, parameters are sent by position instead of by name (`SqlCommand.EnableOptimizedParameterBinding`),
+  because the server looks up each name. A filter with a list of 2,000 ids went from about 48 to 8 ms, and `GetByIdRange`
+  and `DeleteRange` gain the same way. With few parameters nothing changes, and a command with an output parameter, such as
+  `Insert` with an `IDENTITY` key, still sends the names.
 - On Oracle, `CLOB` and `BLOB` columns are read together with their row. ODP.NET read each one with a round trip of its
   own, so 200 rows with a short `CLOB` and `BLOB` took about 210 ms and now take 6.
 - `GetByIdRange` on a closed connection opens it once, and not once for every command.

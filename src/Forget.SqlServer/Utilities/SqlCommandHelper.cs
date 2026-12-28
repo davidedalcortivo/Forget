@@ -7,7 +7,6 @@ namespace Forget.SqlServer.Utilities
 {
     internal static class SqlCommandHelper
     {
-        private const int _maxNamedParameterCount = 100;
         private const int _maxDecimalDigits = 28;
 
         private static readonly HashSet<SqlDbType> _alignableTypes =
@@ -62,7 +61,7 @@ namespace Forget.SqlServer.Utilities
 
         public static void OmitParameterNames(IDbCommand command)
         {
-            if (command is SqlCommand sqlCommand && sqlCommand.Parameters.Count > _maxNamedParameterCount && sqlCommand.Parameters.Cast<SqlParameter>().All(x => x.Direction == ParameterDirection.Input))
+            if (command is SqlCommand sqlCommand && sqlCommand.Parameters.Cast<SqlParameter>().All(x => x.Direction == ParameterDirection.Input))
                 sqlCommand.EnableOptimizedParameterBinding = true;
         }
 

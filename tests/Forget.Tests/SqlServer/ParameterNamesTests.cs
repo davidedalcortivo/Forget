@@ -9,8 +9,8 @@ namespace Forget.Tests.SqlServer
 {
     /// <summary>
     /// SQL Server looks up each parameter it receives by name in the list the command declares, so a command with 2,000
-    /// parameters took more than 40 ms even to run <c>SELECT 1</c>. The multi-row commands send them without the names, by
-    /// position, once they are more than 100. SqlClient allows it only when none of them is an output parameter.
+    /// parameters took more than 40 ms even to run <c>SELECT 1</c>. Forget sends them without the names, by position.
+    /// SqlClient allows it only when none of them is an output parameter.
     /// </summary>
     [Collection(SqlServerCollection.Name)]
     public class ParameterNamesTests
@@ -50,9 +50,9 @@ namespace Forget.Tests.SqlServer
         }
 
         [Fact]
-        public void ACommandWithFewParameters_KeepsTheNames()
+        public void ACommandWithFewParameters_OmitsTheNamesToo()
         {
-            Assert.False(OmitsNames(_fixture.Connection.InsertRangeCommands([NewWidget(1)]).Single()));
+            Assert.True(OmitsNames(_fixture.Connection.InsertRangeCommands([NewWidget(1)]).Single()));
         }
 
         [Fact]
