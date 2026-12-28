@@ -15,7 +15,7 @@ namespace Forget.SqlServer.Strategies
 
         private SqlBuilderStrategy(SqlDialectStrategy strategy) : base(strategy) { }
 
-        public override SqlTemplate GetColumnsSqlBuilder<TEntity>()
+        public override SqlTemplate GetColumnsSqlBuilder<TEntity>() where TEntity : class
         {
             string sysTable = SqlDialectStrategy.RenderIdentifier("sys");
             string columnsTable = $"{sysTable}.{SqlDialectStrategy.RenderIdentifier("columns")}";

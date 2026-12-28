@@ -15,7 +15,7 @@ namespace Forget.PostgreSql.Strategies
 
         private SqlBuilderStrategy(SqlDialectStrategy strategy) : base(strategy) { }
 
-        public override SqlTemplate GetColumnsSqlBuilder<TEntity>()
+        public override SqlTemplate GetColumnsSqlBuilder<TEntity>() where TEntity : class
         {
             string pgAttributeTable = SqlDialectStrategy.RenderIdentifier("pg_attribute");
             string aTable = SqlDialectStrategy.RenderIdentifier("a");

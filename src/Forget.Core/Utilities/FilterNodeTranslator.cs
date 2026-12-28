@@ -67,8 +67,10 @@ namespace Forget.Core.Utilities
 
                 foreach (object? item in enumerable)
                 {
-                    if (item is null) hasNull = true;
-                    else values.Add(item);
+                    if (item is null)
+                        hasNull = true;
+                    else
+                        values.Add(item);
                 }
 
                 if (values.Count == 0 && !hasNull)

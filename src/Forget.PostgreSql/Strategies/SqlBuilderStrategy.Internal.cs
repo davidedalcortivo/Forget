@@ -46,7 +46,7 @@ namespace Forget.PostgreSql.Strategies
                 sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
                 sqlBuffer.AppendLine(")");
             }
-            
+
             sqlBuffer.Append("ON CONFLICT (");
 
             for (int i = 0; i < upsertKeyProperties.Length; i++)
@@ -64,6 +64,7 @@ namespace Forget.PostgreSql.Strategies
                 sqlBuffer.Append(BuildReturningSql<TEntity>());
 
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
+
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
         }
     }

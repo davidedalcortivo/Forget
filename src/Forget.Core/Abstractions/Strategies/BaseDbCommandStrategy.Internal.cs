@@ -153,7 +153,7 @@ namespace Forget.Core.Abstractions.Strategies
             parameters.Add(SqlTranslationContext.GeneratedIdParameterName, null, dbType, ParameterDirection.Output, size);
         }
 
-        protected virtual (string?, DynamicParameters?) Translate<TEntity>(ISqlDialectStrategy sqlDialectStrategy, Expression<Func<TEntity, bool>>? predicate, DynamicParameters? parameters) where TEntity : class
+        protected virtual (string?, DynamicParameters?) Translate<TEntity>(Expression<Func<TEntity, bool>>? predicate, DynamicParameters? parameters) where TEntity : class
         {
             string? clause = null;
 
@@ -163,7 +163,7 @@ namespace Forget.Core.Abstractions.Strategies
             return (clause, parameters);
         }
 
-        protected virtual (string?, DynamicParameters?) Translate<TEntity>(ISqlDialectStrategy sqlDialectStrategy, IFilterNode<TEntity>? filterNode, DynamicParameters? parameters) where TEntity : class
+        protected virtual (string?, DynamicParameters?) Translate<TEntity>(IFilterNode<TEntity>? filterNode, DynamicParameters? parameters) where TEntity : class
         {
             string? clause = null;
 
@@ -282,7 +282,7 @@ namespace Forget.Core.Abstractions.Strategies
             return BuildDeleteCommand<TEntity>(clause, parameters);
         }
 
-        protected virtual List<DbCommandInfo> BuildInRangeCommands(ISqlDialectStrategy sqlDialectStrategy, SqlTemplate sqlTemplate, IReadOnlyList<object> idList, int batchSize, int chunkSize, PropertyInfo idProperty, bool useUnion)
+        protected virtual List<DbCommandInfo> BuildInRangeCommands(SqlTemplate sqlTemplate, IReadOnlyList<object> idList, int batchSize, int chunkSize, PropertyInfo idProperty, bool useUnion)
         {
             if (idList.Count == 0)
                 return [];
@@ -295,7 +295,7 @@ namespace Forget.Core.Abstractions.Strategies
 
             bool convert = elementType != idType;
 
-            return BuildInRangeCommands(sqlDialectStrategy, sqlTemplate, idList.Count, (start, end) =>
+            return BuildInRangeCommands(sqlTemplate, idList.Count, (start, end) =>
             {
                 Array idArray = Array.CreateInstance(elementType, end - start);
 
@@ -347,9 +347,9 @@ namespace Forget.Core.Abstractions.Strategies
             return commands;
         }
 
-        protected virtual List<DbCommandInfo> BuildInRangeCommands(ISqlDialectStrategy sqlDialectStrategy, SqlTemplate sqlTemplate, int idCount, Func<int, int, Array> createIdArray, int batchSize, int chunkSize, PropertyInfo idProperty, bool useUnion)
+        protected virtual List<DbCommandInfo> BuildInRangeCommands(SqlTemplate sqlTemplate, int idCount, Func<int, int, Array> createIdArray, int batchSize, int chunkSize, PropertyInfo idProperty, bool useUnion)
         {
-            string chunkSeparator = useUnion ? $"{Environment.NewLine}UNION ALL{Environment.NewLine}" : $"{sqlDialectStrategy.Terminator}{Environment.NewLine}";
+            string chunkSeparator = useUnion ? $"{Environment.NewLine}UNION ALL{Environment.NewLine}" : $"{SqlDialectStrategy.Terminator}{Environment.NewLine}";
             int j = 0;
 
             return BuildRangeCommands(idCount, batchSize, chunkSize, (start, end, parameters) =>
@@ -358,8 +358,8 @@ namespace Forget.Core.Abstractions.Strategies
                 parameters.Add(parameterName, createIdArray(start, end));
                 j++;
 
-                return sqlTemplate.RenderWithoutLastTerminator(sqlDialectStrategy.RenderParameter(parameterName));
-            }, chunkSeparator, sqlDialectStrategy.Terminator);
+                return sqlTemplate.RenderWithoutLastTerminator(SqlDialectStrategy.RenderParameter(parameterName));
+            }, chunkSeparator, SqlDialectStrategy.Terminator);
         }
 
         protected virtual List<DbCommandInfo> BuildInRangeCommands<TEntity, TKey>(SqlTemplate sqlTemplate, IEnumerable<TKey> ids, int batchSize, int chunkSize, bool useUnion) where TEntity : class where TKey : notnull
@@ -378,10 +378,10 @@ namespace Forget.Core.Abstractions.Strategies
             if (idArray is byte[] byteIdArray)
             {
                 short[] shortIdArray = Array.ConvertAll(byteIdArray, x => (short)x);
-                return BuildInRangeCommands(SqlDialectStrategy, sqlTemplate, shortIdArray.Length, (start, end) => start == 0 && end == shortIdArray.Length ? shortIdArray : shortIdArray[start..end], batchSize, chunkSize, idProperty, useUnion);
+                return BuildInRangeCommands(sqlTemplate, shortIdArray.Length, (start, end) => start == 0 && end == shortIdArray.Length ? shortIdArray : shortIdArray[start..end], batchSize, chunkSize, idProperty, useUnion);
             }
 
-            return BuildInRangeCommands(SqlDialectStrategy, sqlTemplate, idArray.Length, (start, end) => start == 0 && end == idArray.Length ? idArray : idArray[start..end], batchSize, chunkSize, idProperty, useUnion);
+            return BuildInRangeCommands(sqlTemplate, idArray.Length, (start, end) => start == 0 && end == idArray.Length ? idArray : idArray[start..end], batchSize, chunkSize, idProperty, useUnion);
         }
 
         protected virtual DbCommandInfo BuildExistsCommand<TEntity>(string? clause, DynamicParameters? parameters) where TEntity : class

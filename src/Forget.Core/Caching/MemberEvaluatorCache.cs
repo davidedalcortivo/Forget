@@ -66,21 +66,15 @@ namespace Forget.Core.Caching
         private static object? EvaluateRoot(Expression root)
         {
             if (root is ConstantExpression constant)
-            {
                 return constant.Value;
-            }
 
             if (root is MemberExpression member)
             {
                 if (TryEvaluate(member, out object? value, out Exception? failure))
-                {
                     return value;
-                }
 
                 if (failure is not null)
-                {
                     throw failure;
-                }
             }
 
             return Expression.Lambda(root).Compile().DynamicInvoke();

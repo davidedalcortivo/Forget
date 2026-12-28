@@ -11,13 +11,12 @@ namespace Forget.Oracle.Strategies
         public static SqlDialectStrategy Instance { get; } = new();
 
         public int MaxInValueCount { get; }
-        
+        public override string Terminator { get; } = Environment.NewLine;
+
         private SqlDialectStrategy()
         {
             MaxInValueCount = 1000;
         }
-
-        public override string Terminator { get; } = Environment.NewLine;
 
         public override string RenderParameter(string name)
         {

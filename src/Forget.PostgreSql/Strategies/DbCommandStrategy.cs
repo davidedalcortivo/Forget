@@ -30,7 +30,6 @@ namespace Forget.PostgreSql.Strategies
             }
 
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
             ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
 
             StringBuilder sqlBuffer = new();
@@ -87,7 +86,7 @@ namespace Forget.PostgreSql.Strategies
 
                         if (property is null)
                         {
-                            sqlBuffer.Append("NULL");
+                            sqlBuffer.Append(SqlDialectStrategy.NullValue);
                         }
                         else
                         {

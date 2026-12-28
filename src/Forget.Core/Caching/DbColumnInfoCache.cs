@@ -26,7 +26,7 @@ namespace Forget.Core.Caching
         {
             IReadOnlyList<DbColumnInfo> columns = _listCache.GetValueOrDefault(connectionId) ??
                 throw new InvalidOperationException($"Database cache is not initialized for entity '{typeof(TEntity).Name}' and connection '{connectionId}'. Call LoadDbCache before performing this operation.");
-            
+
             return columns;
         }
 

@@ -52,7 +52,7 @@ namespace Forget.Core.Utilities
             return property;
         }
 
-        public static void EnsureValue<TEntity>(PropertyInfo property, object? value, ComparisonOperator comparisonOperator)
+        public static void EnsureValue<TEntity>(PropertyInfo property, object? value, ComparisonOperator comparisonOperator) where TEntity : class
         {
             if (value is not null)
             {
@@ -80,19 +80,19 @@ namespace Forget.Core.Utilities
             }
         }
 
-        public static void EnsureValueType<TEntity>(PropertyInfo property, Type valueType)
+        public static void EnsureValueType<TEntity>(PropertyInfo property, Type valueType) where TEntity : class
         {
             if (!IsCompatible(property.PropertyType, valueType))
                 throw new ArgumentException($"The type of the provided value '{valueType}' does not match the type of the property '{property.Name}' ('{property.PropertyType}') for the entity '{typeof(TEntity).Name}'.");
         }
 
-        public static void EnsureStorableType<TEntity>(PropertyInfo property, Type valueType)
+        public static void EnsureStorableType<TEntity>(PropertyInfo property, Type valueType) where TEntity : class
         {
             if (!CanStore(property.PropertyType, valueType))
                 throw new ArgumentException($"The type of the provided value '{valueType}' does not fit the type of the property '{property.Name}' ('{property.PropertyType}') for the entity '{typeof(TEntity).Name}'.");
         }
 
-        public static void EnsureResultType<TEntity>(PropertyInfo property, Type resultType)
+        public static void EnsureResultType<TEntity>(PropertyInfo property, Type resultType) where TEntity : class
         {
             if (!CanHold(resultType, property.PropertyType))
                 throw new ArgumentException($"The type '{resultType}' cannot hold the values of the property '{property.Name}' ('{property.PropertyType}') for the entity '{typeof(TEntity).Name}'.");
@@ -154,8 +154,8 @@ namespace Forget.Core.Utilities
             if (propertyType == valueType)
                 return true;
 
-            return IsBindable(valueType)
-                && ((_integralTypes.Contains(propertyType) && _integralTypes.Contains(valueType)) || IsWidening(valueType, propertyType));
+            return IsBindable(valueType) &&
+                ((_integralTypes.Contains(propertyType) && _integralTypes.Contains(valueType)) || IsWidening(valueType, propertyType));
         }
 
         public static bool CanStore(Type propertyType, Type valueType)

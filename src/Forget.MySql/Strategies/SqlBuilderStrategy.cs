@@ -15,7 +15,7 @@ namespace Forget.MySql.Strategies
 
         private SqlBuilderStrategy(SqlDialectStrategy strategy) : base(strategy) { }
 
-        public override SqlTemplate GetColumnsSqlBuilder<TEntity>()
+        public override SqlTemplate GetColumnsSqlBuilder<TEntity>() where TEntity : class
         {
             return new SqlTemplate();
         }

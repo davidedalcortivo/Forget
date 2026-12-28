@@ -15,7 +15,7 @@ namespace Forget.Oracle.Strategies
 
         private SqlBuilderStrategy(SqlDialectStrategy strategy) : base(strategy) { }
 
-        public override SqlTemplate GetColumnsSqlBuilder<TEntity>()
+        public override SqlTemplate GetColumnsSqlBuilder<TEntity>() where TEntity : class
         {
             string allTabColumnsTable = SqlDialectStrategy.RenderIdentifier("ALL_TAB_COLUMNS");
             string columnNameColumn = SqlDialectStrategy.RenderIdentifier("COLUMN_NAME");

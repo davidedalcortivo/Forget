@@ -16,8 +16,6 @@
     <PackageIcon>icon.png</PackageIcon>
 
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Missing XML doc comments are tracked as a Fase 2 roadmap item, not a build-breaking warning. -->
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
 
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
