@@ -849,7 +849,7 @@ namespace Forget.PostgreSql.Extensions
         /// updated except the identifier, any database-generated property, and the key properties themselves;
         /// otherwise, a new row is inserted using every property that is not database-generated.
         /// </para>
-		/// <para>
+        /// <para>
         /// Because conflict detection relies on the table's actual constraint, whether a <see langword="null"/> key
         /// value is treated as matching another <see langword="null"/> follows standard PostgreSQL behavior: by
         /// default, <see langword="null"/> values never conflict with each other, so a row with a

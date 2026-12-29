@@ -195,16 +195,9 @@ namespace Forget.Core.Abstractions.Strategies
             ArgumentNullException.ThrowIfNull(entity);
 
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
-            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
+            Func<TEntity, object?> idGetter = EntityInfoCache<TEntity>.PropertyGettersByPropertyName[idProperty.Name];
 
-            DynamicParameters parameters = new();
-            string idParameterName = SqlDialectStrategy.GetParameterName(idProperty.Name);
-
-            string clause = $"{SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idProperty.Name])} = {SqlDialectStrategy.RenderParameter(idParameterName)}";
-            parameters.Add(idParameterName, propertyGettersByPropertyName[idProperty.Name](entity));
-
-            return BuildDeleteCommand<TEntity>(clause, parameters);
+            return BuildDeleteCommand<TEntity>(idProperty, idGetter(entity));
         }
 
         public virtual DbCommandInfo DeleteCommand<TEntity>(DbConnection connection, object id) where TEntity : class
@@ -303,7 +296,7 @@ namespace Forget.Core.Abstractions.Strategies
 
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
             Func<TEntity, object?> idGetter = EntityInfoCache<TEntity>.PropertyGettersByPropertyName[idProperty.Name];
-            List<object> idList = [.. entities.Select(x => idGetter(x)!)];
+            List<object> idList = [.. entities.Select(idGetter).OfType<object>()];
 
             return BuildInRangeCommands(SqlBuilderCache<TEntity, TStrategy>.DeleteRangeSql, idList, batchSize, chunkSize, idProperty, false);
         }

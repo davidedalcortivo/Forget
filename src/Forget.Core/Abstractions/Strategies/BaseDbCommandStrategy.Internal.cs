@@ -51,6 +51,13 @@ namespace Forget.Core.Abstractions.Strategies
             return idList;
         }
 
+        protected virtual DbColumnInfo[] GetColumns<TEntity>(DbConnection connection, IReadOnlyList<PropertyInfo> properties) where TEntity : class
+        {
+            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
+            IDictionary<string, DbColumnInfo> columns = DbColumnInfoCache<TEntity>.GetDictValue(SqlDialectStrategy.GetConnectionId(connection));
+
+            return [.. properties.Select(x => columns[columnNamesByPropertyName[x.Name]])];
+        }
 
         protected virtual (TEntity[], TEntity[]) SplitByGeneratedUpsertKey<TEntity>(TEntity[] entities) where TEntity : class
         {
@@ -342,7 +349,7 @@ namespace Forget.Core.Abstractions.Strategies
             return new(sql, parameters);
         }
 
-        protected virtual DbCommandInfo BuildDeleteCommand<TEntity>(PropertyInfo idProperty, object id) where TEntity : class
+        protected virtual DbCommandInfo BuildDeleteCommand<TEntity>(PropertyInfo idProperty, object? id) where TEntity : class
         {
             ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
 
@@ -357,26 +364,7 @@ namespace Forget.Core.Abstractions.Strategies
 
         protected virtual List<DbCommandInfo> BuildInRangeCommands(SqlTemplate sqlTemplate, IReadOnlyList<object> idList, int batchSize, int chunkSize, PropertyInfo idProperty, bool useUnion)
         {
-            if (idList.Count == 0)
-                return [];
-
-            Type idType = idList[0].GetType();
-            Type elementType = idType.IsEnum ? Enum.GetUnderlyingType(idType) : idType;
-
-            if (elementType == typeof(byte))
-                elementType = typeof(short);
-
-            bool convert = elementType != idType;
-
-            return BuildInRangeCommands(sqlTemplate, idList.Count, (start, end) =>
-            {
-                Array idArray = Array.CreateInstance(elementType, end - start);
-
-                for (int i = start; i < end; i++)
-                    idArray.SetValue(convert ? Convert.ChangeType(idList[i], elementType) : idList[i], i - start);
-
-                return idArray;
-            }, batchSize, chunkSize, idProperty, useUnion);
+            return BuildInRangeCommands(sqlTemplate, idList.Count, (start, end) => ParameterHelper.CreateArray(idList, start, end), batchSize, chunkSize, idProperty, useUnion);
         }
 
         protected virtual DynamicParameters CreateRangeParameters()

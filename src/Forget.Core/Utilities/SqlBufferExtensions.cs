@@ -181,7 +181,7 @@ namespace Forget.Core.Utilities
             List<SortDescriptor<TEntity>> sortDescriptorList = sortDescriptors is null ? [] : sortDescriptors.AsList();
 
             if (forceSorting && sortDescriptorList.Count == 0)
-                sortDescriptorList.Add(new(EntityInfoCache<TEntity>.IdProperty.Name));
+                sortDescriptorList = [new(EntityInfoCache<TEntity>.IdProperty.Name)];
 
             if (sortDescriptorList.Count > 0)
             {

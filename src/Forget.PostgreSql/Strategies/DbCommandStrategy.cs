@@ -3,7 +3,6 @@ using Forget.Core.Abstractions.Strategies;
 using Forget.Core.Caching;
 using Forget.Core.Models;
 using System.Data.Common;
-using System.Reflection;
 using System.Text;
 
 
@@ -35,8 +34,7 @@ namespace Forget.PostgreSql.Strategies
             if (entityArray.Length == 0)
                 return [];
 
-            PropertyInfo[] properties = [EntityInfoCache<TEntity>.IdProperty, .. EntityInfoCache<TEntity>.UpdateProperties];
-            return BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql, entityArray, properties, batchSize);
+            return BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql, entityArray, EntityInfoCache<TEntity>.UpdateRangeProperties, batchSize);
         }
 
         public override IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class

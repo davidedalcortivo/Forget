@@ -6,7 +6,7 @@ namespace Forget.Core.Caching
 {
     internal static class SqlBuilderCache<TEntity, TStrategy> where TEntity : class where TStrategy : ISqlBuilderStrategy
     {
-        private static bool _isInitialized = false;
+        private static volatile bool _isInitialized = false;
         private static readonly object _lock = new();
 
         public static SqlTemplate GetColumnsSql { get; private set; } = null!;

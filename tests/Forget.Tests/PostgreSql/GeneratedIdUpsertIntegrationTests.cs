@@ -79,7 +79,7 @@ namespace Forget.Tests.PostgreSql
         [Fact]
         public async Task UpsertAsync_InATransaction_SetsTheId()
         {
-            await using NpgsqlTransaction transaction = (NpgsqlTransaction)await _fixture.Connection.BeginTransactionAsync(Ct);
+            await using NpgsqlTransaction transaction = await _fixture.Connection.BeginTransactionAsync(Ct);
             UpsertProduct product = new() { Sku = NewName(), Name = "transaction" };
 
             await _fixture.Connection.UpsertAsync(product, transaction, cancellationToken: Ct);

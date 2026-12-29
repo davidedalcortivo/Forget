@@ -34,7 +34,7 @@ namespace Forget.Oracle.Strategies
                 return new(sqlBuffer.ToString(), parameters);
             }
 
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
+            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.UpdateInsertProperties;
             ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
             ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
 
@@ -115,7 +115,7 @@ namespace Forget.Oracle.Strategies
             if (entityArray.Length == 0)
                 return [];
 
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
+            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.UpdateInsertProperties;
             DbColumnInfo[] columns = GetColumns<TEntity>(connection, properties);
 
             StringBuilder sqlBuffer = new();

@@ -2,12 +2,9 @@
 using Forget.Core.Abstractions.Strategies;
 using Forget.Core.Caching;
 using Forget.Core.Models;
-using Forget.Core.Utilities;
 using Forget.Oracle.Utilities;
 using Oracle.ManagedDataAccess.Client;
-using System.Collections.Immutable;
 using System.Data;
-using System.Data.Common;
 using System.Reflection;
 using System.Text;
 
@@ -17,14 +14,6 @@ namespace Forget.Oracle.Strategies
     internal sealed partial class DbCommandStrategy : BaseDbCommandStrategy<SqlBuilderStrategy>
     {
         private static readonly HashSet<Type> _textPropertyTypes = [typeof(byte[]), typeof(char), typeof(char?), typeof(string)];
-
-        private DbColumnInfo[] GetColumns<TEntity>(DbConnection connection, IReadOnlyList<PropertyInfo> properties) where TEntity : class
-        {
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
-            IDictionary<string, DbColumnInfo> columns = DbColumnInfoCache<TEntity>.GetDictValue(SqlDialectStrategy.GetConnectionId(connection));
-
-            return [.. properties.Select(x => columns[columnNamesByPropertyName[x.Name]])];
-        }
 
         private static bool IsText(PropertyInfo property, DbColumnInfo column)
         {

@@ -1,4 +1,6 @@
 using Forget.Core.Utilities;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq.Expressions;
 
 
 namespace Forget.Tests.Core
@@ -13,7 +15,7 @@ namespace Forget.Tests.Core
     /// </summary>
     public class SelectorTests
     {
-        private sealed class Row
+        private sealed class Row : IPriced
         {
             public int Id { get; set; }
             public int Quantity { get; set; }
@@ -21,6 +23,13 @@ namespace Forget.Tests.Core
             public double Ratio { get; set; }
             public int? MaybeQuantity { get; set; }
             public decimal Price { get; set; }
+            [NotMapped]
+            public Row? Parent { get; set; }
+        }
+
+        private interface IPriced
+        {
+            decimal Price { get; }
         }
 
         [Fact]
@@ -46,6 +55,29 @@ namespace Forget.Tests.Core
             Assert.Throws<ArgumentException>(() => PropertyHelper.GetProperty<Row, decimal?>(x => x.Quantity + 1));
             Assert.Throws<ArgumentException>(() => PropertyHelper.GetProperty<Row, decimal?>(x => (decimal?)(byte)x.Total));
             Assert.Throws<ArgumentException>(() => PropertyHelper.GetProperty<Row, object?>(x => (object)(short)x.Quantity));
+        }
+
+        [Fact]
+        public void ASelectorOfAPropertyThatIsNotOfTheEntity_IsRefused()
+        {
+            Row other = new();
+
+            Assert.Throws<ArgumentException>(() => PropertyHelper.GetProperty<Row, object?>(x => x.Parent!.Price));
+            Assert.Throws<ArgumentException>(() => PropertyHelper.GetProperty<Row, decimal>(x => x.Parent!.Price));
+            Assert.Throws<ArgumentException>(() => PropertyHelper.GetProperty<Row, object?>(x => other.Price));
+        }
+
+        [Fact]
+        public void ASelectorThatReachesThePropertyThroughAnInterface_StillReachesTheProperty()
+        {
+            static Expression<Func<TEntity, decimal>> Price<TEntity>() where TEntity : class, IPriced
+            {
+                return x => x.Price;
+            }
+
+            Assert.Equal("Price", PropertyHelper.GetProperty(Price<Row>()).Name);
+            Assert.Equal("Price", PropertyHelper.GetProperty<Row, decimal>(x => ((IPriced)x).Price).Name);
+            Assert.Equal("Price", PropertyHelper.GetProperty<Row, decimal>(x => (x as IPriced).Price).Name);
         }
     }
 }

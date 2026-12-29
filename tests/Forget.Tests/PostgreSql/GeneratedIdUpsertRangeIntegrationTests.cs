@@ -170,7 +170,7 @@ namespace Forget.Tests.PostgreSql
         public async Task UpsertRangeAsync_InATransaction_SetsTheIds_AndARollbackLeavesThem()
         {
             UpsertProduct[] products = await NewProductsAsync(6);
-            await using NpgsqlTransaction transaction = (NpgsqlTransaction)await _fixture.Connection.BeginTransactionAsync(Ct);
+            await using NpgsqlTransaction transaction = await _fixture.Connection.BeginTransactionAsync(Ct);
 
             await _fixture.Connection.UpsertRangeAsync(products, true, 4, transaction, cancellationToken: Ct);
 

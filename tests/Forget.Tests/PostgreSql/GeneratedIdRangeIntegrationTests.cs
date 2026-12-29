@@ -141,7 +141,7 @@ namespace Forget.Tests.PostgreSql
         [Fact]
         public async Task InsertRangeAsync_InATransaction_SetsTheIds_AndARollbackLeavesThem()
         {
-            await using NpgsqlTransaction transaction = (NpgsqlTransaction)await _fixture.Connection.BeginTransactionAsync(Ct);
+            await using NpgsqlTransaction transaction = await _fixture.Connection.BeginTransactionAsync(Ct);
             GeneratedIntRow[] rows = NewRows(5);
 
             Assert.Equal(5, await _fixture.Connection.InsertRangeAsync(rows, true, 2, transaction, cancellationToken: Ct));

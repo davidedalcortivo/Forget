@@ -221,9 +221,9 @@ namespace Forget.Tests.Core
                     WITH (UPDLOCK, HOLDLOCK)
                 INNER JOIN (
                     VALUES
-                        (0, @Id_0, @Sku_0, @Price_0),
-                        (1, @Id_1, @Sku_1, @Price_1)
-                ) AS [Source] ([RowIndex], [Id], [Code], [UnitPrice])
+                        (0, @Sku_0, @Price_0),
+                        (1, @Sku_1, @Price_1)
+                ) AS [Source] ([RowIndex], [Code], [UnitPrice])
                 ON
                     (
                         [Target].[Code] = [Source].[Code]
@@ -240,9 +240,9 @@ namespace Forget.Tests.Core
                     [UnitPrice] AS [Price]
                 FROM (
                     VALUES
-                        (0, @Id_0, @Sku_0, @Price_0),
-                        (1, @Id_1, @Sku_1, @Price_1)
-                ) AS [Source] ([RowIndex], [Id], [Code], [UnitPrice])
+                        (0, @Sku_0, @Price_0),
+                        (1, @Sku_1, @Price_1)
+                ) AS [Source] ([RowIndex], [Code], [UnitPrice])
                 WHERE NOT EXISTS (
                     SELECT
                         1
@@ -302,7 +302,7 @@ namespace Forget.Tests.Core
                 ORDER BY
                     [Target].[RowIndex];
                 """), Lines(command.Sql));
-            Assert.Equal(["Id_0", "Sku_0", "Price_0", "Id_1", "Sku_1", "Price_1"], command.Parameters!.ParameterNames);
+            Assert.Equal(["Sku_0", "Price_0", "Sku_1", "Price_1"], command.Parameters!.ParameterNames);
         }
 
         [Fact]

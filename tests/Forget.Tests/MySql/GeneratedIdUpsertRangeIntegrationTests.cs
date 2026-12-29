@@ -170,7 +170,7 @@ namespace Forget.Tests.MySql
         public async Task UpsertRangeAsync_InATransaction_SetsTheIds_AndARollbackLeavesThem()
         {
             UpsertProduct[] products = await NewProductsAsync(6);
-            await using MySqlTransaction transaction = (MySqlTransaction)await _fixture.Connection.BeginTransactionAsync(Ct);
+            await using MySqlTransaction transaction = await _fixture.Connection.BeginTransactionAsync(Ct);
 
             await _fixture.Connection.UpsertRangeAsync(products, true, 4, transaction, cancellationToken: Ct);
 

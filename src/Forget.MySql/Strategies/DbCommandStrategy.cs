@@ -37,7 +37,7 @@ namespace Forget.MySql.Strategies
             if (entityArray.Length == 0)
                 return [];
 
-            return BuildSourceRangeCommands(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql, entityArray, EntityInfoCache<TEntity>.Properties, batchSize);
+            return BuildSourceRangeCommands(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql, entityArray, EntityInfoCache<TEntity>.UpdateRangeProperties, batchSize);
         }
 
         public override IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class

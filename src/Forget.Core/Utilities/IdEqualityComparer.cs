@@ -1,6 +1,6 @@
 ﻿namespace Forget.Core.Utilities
 {
-    internal sealed class IdEqualityComparer : IEqualityComparer<object>
+    internal sealed class IdEqualityComparer : IEqualityComparer<object?>
     {
         public static IdEqualityComparer Instance { get; } = new();
 

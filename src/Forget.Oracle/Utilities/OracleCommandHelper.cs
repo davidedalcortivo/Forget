@@ -8,7 +8,7 @@ namespace Forget.Oracle.Utilities
 {
     internal static class OracleCommandHelper
     {
-        private const int MaxInlineBytes = 32767;
+        private const int _maxInlineBytes = 32767;
 
         private static readonly HashSet<OracleDbType> _alignableTypes =
         [
@@ -188,8 +188,8 @@ namespace Forget.Oracle.Utilities
         {
             return parameter.Value switch
             {
-                byte[] bytes => bytes.Length > MaxInlineBytes,
-                string text => text.Length > MaxInlineBytes / 3 && Encoding.UTF8.GetByteCount(text) > MaxInlineBytes,
+                byte[] bytes => bytes.Length > _maxInlineBytes,
+                string text => text.Length > _maxInlineBytes / 3 && Encoding.UTF8.GetByteCount(text) > _maxInlineBytes,
                 _ => false
             };
         }

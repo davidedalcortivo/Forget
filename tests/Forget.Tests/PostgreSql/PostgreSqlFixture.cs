@@ -50,6 +50,14 @@ namespace Forget.Tests.PostgreSql
                     "Audit" TIMESTAMP NULL
                 );
 
+                CREATE TABLE dbo."ComputedRow" (
+                    "Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                    "Code" TEXT NOT NULL UNIQUE,
+                    "Quantity" INTEGER NOT NULL,
+                    "Price" NUMERIC(18,2) NOT NULL,
+                    "Total" NUMERIC(18,2) GENERATED ALWAYS AS ("Quantity" * "Price") STORED
+                );
+
                 CREATE TABLE dbo."UpsertProduct" (
                     "Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                     "Sku" TEXT NOT NULL UNIQUE,

@@ -1,4 +1,3 @@
-using Dapper;
 using Forget.Core.Caching;
 using Forget.Core.Models;
 using Forget.Oracle.Extensions;

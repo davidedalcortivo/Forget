@@ -609,69 +609,10 @@ namespace Forget.Core.Utilities
             if (raw is not IEnumerable coll)
                 throw new NotSupportedException("Contains requires an IEnumerable source.");
 
-            List<object> values = coll is ICollection collection ? new(collection.Count) : [];
-            bool hasNull = false;
-
-            foreach (object? item in coll)
-            {
-                if (item is null)
-                    hasNull = true;
-                else
-                    values.Add(item);
-            }
-
             Expression element = m.Object is not null ? m.Arguments[0] : m.Arguments[1];
             string colSql = ExtractSql(element);
 
-            if (values.Count == 0 && !hasNull)
-            {
-                _ctx.SqlBuffer.Append("(1 = 0)");
-                return m;
-            }
-
-            List<string> parts = [];
-            int conditionCount = 0;
-
-            if (hasNull)
-            {
-                parts.Add($"({_ctx.SqlDialectStrategy.IsNull(colSql)})");
-                conditionCount++;
-            }
-
-            if (values.Count > 0)
-            {
-                Type valueType = values[0].GetType();
-
-                if (values.Any(x => x.GetType() != valueType))
-                {
-                    string p = _ctx.SqlDialectStrategy.BindsListsAsArrays ? _ctx.AddParameterList(values) : _ctx.AddParameter(values.ToArray());
-                    parts.Add($"({_ctx.SqlDialectStrategy.In(colSql, p, true)})");
-                }
-                else
-                {
-                    Type type = valueType.IsEnum ? Enum.GetUnderlyingType(valueType) : valueType;
-
-                    if (type == typeof(byte))
-                        type = typeof(short);
-
-                    bool convert = type != valueType;
-                    Array array = Array.CreateInstance(type, values.Count);
-
-                    for (int i = 0; i < values.Count; i++)
-                        array.SetValue(convert ? Convert.ChangeType(values[i], type) : values[i], i);
-
-                    string p = _ctx.AddParameter(array);
-                    parts.Add($"({_ctx.SqlDialectStrategy.In(colSql, p, false)})");
-                }
-
-                conditionCount++;
-            }
-
-            if (conditionCount > 1)
-                _ctx.SqlBuffer.Append($"({string.Join(" OR ", parts)})");
-            else
-                _ctx.SqlBuffer.Append(string.Join(" OR ", parts));
-
+            _ctx.SqlBuffer.Append(_ctx.RenderIn(colSql, coll));
             return m;
         }
     }

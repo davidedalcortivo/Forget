@@ -76,7 +76,7 @@ namespace Forget.MySql.Strategies
 
             StringBuilder sqlBuffer = new();
 
-            sqlBuffer.Append(BuildUpdateFromSourceSql<TEntity>(EntityInfoCache<TEntity>.Properties, EntityInfoCache<TEntity>.UpdateProperties, clause));
+            sqlBuffer.Append(BuildUpdateFromSourceSql<TEntity>(EntityInfoCache<TEntity>.UpdateRangeProperties, EntityInfoCache<TEntity>.UpdateProperties, clause));
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
 
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);

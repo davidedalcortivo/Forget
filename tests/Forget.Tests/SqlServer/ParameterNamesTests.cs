@@ -1,4 +1,3 @@
-using Dapper;
 using Forget.Core.Models;
 using Forget.SqlServer.Extensions;
 using Microsoft.Data.SqlClient;

@@ -83,6 +83,40 @@ namespace Forget.Core.Models
             return sqlBuffer.ToString();
         }
 
+        public string RenderIn(string column, IEnumerable items)
+        {
+            List<object> values = items is ICollection collection ? new(collection.Count) : [];
+            bool hasNull = false;
+
+            foreach (object? item in items)
+            {
+                if (item is null)
+                    hasNull = true;
+                else
+                    values.Add(item);
+            }
+
+            string isNull = $"({SqlDialectStrategy.IsNull(column)})";
+
+            if (values.Count == 0)
+                return hasNull ? isNull : "(1 = 0)";
+
+            Type valueType = values[0].GetType();
+            bool mixed = values.Any(x => x.GetType() != valueType);
+            string parameter;
+
+            if (!mixed)
+                parameter = AddParameter(ParameterHelper.CreateArray(values, 0, values.Count));
+            else if (SqlDialectStrategy.BindsListsAsArrays)
+                parameter = AddParameterList(values);
+            else
+                parameter = AddParameter(values.ToArray());
+
+            string sql = $"({SqlDialectStrategy.In(column, parameter, mixed)})";
+
+            return hasNull ? $"({isNull} OR {sql})" : sql;
+        }
+
         [GeneratedRegex($"^{_parameterPrefix}(_\\d+)+_?$", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
         public static partial Regex ParameterRegex();
     }

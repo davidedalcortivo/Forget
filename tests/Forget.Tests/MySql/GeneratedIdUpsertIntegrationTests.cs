@@ -79,7 +79,7 @@ namespace Forget.Tests.MySql
         [Fact]
         public async Task UpsertAsync_InATransaction_SetsTheId()
         {
-            await using MySqlTransaction transaction = (MySqlTransaction)await _fixture.Connection.BeginTransactionAsync(Ct);
+            await using MySqlTransaction transaction = await _fixture.Connection.BeginTransactionAsync(Ct);
             UpsertProduct product = new() { Sku = NewName(), Name = "transaction" };
 
             await _fixture.Connection.UpsertAsync(product, transaction, cancellationToken: Ct);
@@ -215,7 +215,7 @@ namespace Forget.Tests.MySql
             Assert.Equal(2, commands.Count);
             Assert.StartsWith("UPDATE", commands[0].Sql);
             Assert.Equal(1, commands[0].Sql.Split("WHERE NOT EXISTS").Length - 1);
-            Assert.Equal(["Name_0", "Uid_0", "Name_1", "Uid_1"], commands[0].Parameters!.ParameterNames);
+            Assert.Equal(["Uid_0", "Name_0", "Uid_1", "Name_1"], commands[0].Parameters!.ParameterNames);
             Assert.StartsWith("INSERT", commands[1].Sql);
             Assert.DoesNotContain("WHERE", commands[1].Sql);
             Assert.Equal(["a", "c", "e"], commands[1].Parameters!.ParameterNames.Select(x => commands[1].Parameters!.Get<string>(x)));

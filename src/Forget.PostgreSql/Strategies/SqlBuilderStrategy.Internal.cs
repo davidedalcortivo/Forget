@@ -71,7 +71,6 @@ namespace Forget.PostgreSql.Strategies
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
             ImmutableArray<PropertyInfo> upsertProperties = EntityInfoCache<TEntity>.UpsertProperties;
             ImmutableArray<PropertyInfo> upsertKeyProperties = EntityInfoCache<TEntity>.UpsertKeyProperties;
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
 
             StringBuilder sqlBuffer = new();
 
@@ -94,15 +93,7 @@ namespace Forget.PostgreSql.Strategies
             }
 
             sqlBuffer.Append("ON CONFLICT (");
-
-            for (int i = 0; i < upsertKeyProperties.Length; i++)
-            {
-                sqlBuffer.Append(SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[upsertKeyProperties[i].Name]));
-
-                if (i < upsertKeyProperties.Length - 1)
-                    sqlBuffer.Append(", ");
-            }
-
+            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, upsertKeyProperties, null, string.Empty, false, true);
             sqlBuffer.Append(") DO UPDATE SET");
             sqlBuffer.AppendSetColumns<TEntity>(SqlDialectStrategy, upsertProperties, "EXCLUDED", null, "    ");
 

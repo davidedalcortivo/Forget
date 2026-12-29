@@ -470,7 +470,7 @@ namespace Forget.Tests.SqlServer
         {
             UpsertProduct[] products = await NewProductsAsync(1_200);
 
-            Assert.Equal([524 * 4, 524 * 4, 152 * 4], _fixture.Connection.UpsertRangeCommands(products, true, 0).Select(x => x.Parameters!.ParameterNames.Count()));
+            Assert.Equal([699 * 3, 501 * 3], _fixture.Connection.UpsertRangeCommands(products, true, 0).Select(x => x.Parameters!.ParameterNames.Count()));
             Assert.Equal(1_200, await _fixture.Connection.UpsertRangeAsync(products, true, 0, cancellationToken: Ct));
             await AssertSavedAsync(products);
         }

@@ -136,7 +136,7 @@ namespace Forget.Tests.MySql
         [Fact]
         public async Task InsertRangeAsync_InATransaction_SetsTheIds_AndARollbackLeavesThem()
         {
-            await using MySqlTransaction transaction = (MySqlTransaction)await _fixture.Connection.BeginTransactionAsync(Ct);
+            await using MySqlTransaction transaction = await _fixture.Connection.BeginTransactionAsync(Ct);
             GeneratedIntRow[] rows = NewRows(5);
 
             Assert.Equal(5, await _fixture.Connection.InsertRangeAsync(rows, true, 2, transaction, cancellationToken: Ct));

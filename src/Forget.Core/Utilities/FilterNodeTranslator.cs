@@ -62,68 +62,8 @@ namespace Forget.Core.Utilities
             }
             else if (f.ComparisonOperator is ComparisonOperator.In && f.Value is IEnumerable enumerable && f.Value is not string)
             {
-                List<object> values = enumerable is ICollection collection ? new(collection.Count) : [];
-                bool hasNull = false;
-
-                foreach (object? item in enumerable)
-                {
-                    if (item is null)
-                        hasNull = true;
-                    else
-                        values.Add(item);
-                }
-
-                if (values.Count == 0 && !hasNull)
-                {
-                    sql = "1 = 0";
-                }
-                else
-                {
-                    List<string> parts = [];
-                    int conditionCount = 0;
-
-                    if (hasNull)
-                    {
-                        parts.Add($"({_ctx.SqlDialectStrategy.IsNull(left)})");
-                        conditionCount++;
-                    }
-
-                    if (values.Count > 0)
-                    {
-                        Type valueType = values[0].GetType();
-
-                        if (values.Any(x => x.GetType() != valueType))
-                        {
-                            string p = _ctx.SqlDialectStrategy.BindsListsAsArrays ? _ctx.AddParameterList(values) : _ctx.AddParameter(values.ToArray());
-                            parts.Add($"({_ctx.SqlDialectStrategy.In(left, p, true)})");
-                        }
-                        else
-                        {
-                            Type type = valueType.IsEnum ? Enum.GetUnderlyingType(valueType) : valueType;
-
-                            if (type == typeof(byte))
-                                type = typeof(short);
-
-                            bool convert = type != valueType;
-                            Array array = Array.CreateInstance(type, values.Count);
-
-                            for (int i = 0; i < values.Count; i++)
-                                array.SetValue(convert ? Convert.ChangeType(values[i], type) : values[i], i);
-
-                            string p = _ctx.AddParameter(array);
-                            parts.Add($"({_ctx.SqlDialectStrategy.In(left, p, false)})");
-                        }
-
-                        conditionCount++;
-                    }
-
-                    if (conditionCount > 1)
-                        sql = $"({string.Join(" OR ", parts)})";
-                    else
-                        sql = string.Join(" OR ", parts);
-
-                    parenthesize = false;
-                }
+                sql = _ctx.RenderIn(left, enumerable);
+                parenthesize = false;
             }
             else if ((f.ComparisonOperator is ComparisonOperator.Contains or ComparisonOperator.StartsWith or ComparisonOperator.EndsWith) && f.Value is string value)
             {

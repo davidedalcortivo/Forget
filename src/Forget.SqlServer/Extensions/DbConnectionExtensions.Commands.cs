@@ -979,8 +979,8 @@ namespace Forget.SqlServer.Extensions
         public static IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(this SqlConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
-            batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / properties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / properties.Length;
+            ImmutableArray<PropertyInfo> updateRangeProperties = EntityInfoCache<TEntity>.UpdateRangeProperties;
+            batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / updateRangeProperties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / updateRangeProperties.Length;
 
             return DbCommandStrategy.Instance.UpdateRangeCommands(connection, entities, batchSize, 0);
         }
@@ -1171,8 +1171,8 @@ namespace Forget.SqlServer.Extensions
         public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this SqlConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
-            batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / properties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / properties.Length;
+            ImmutableArray<PropertyInfo> updateInsertProperties = EntityInfoCache<TEntity>.UpdateInsertProperties;
+            batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / updateInsertProperties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / updateInsertProperties.Length;
 
             return DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, batchSize, 0);
         }

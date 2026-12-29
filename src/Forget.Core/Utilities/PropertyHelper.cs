@@ -35,7 +35,12 @@ namespace Forget.Core.Utilities
             while (body is UnaryExpression unaryExpression && body.NodeType == ExpressionType.Convert && (body.Type == typeof(TSelector) || body.Type == underlyingType))
                 body = unaryExpression.Operand;
 
-            if (body is not MemberExpression memberExpression)
+            Expression? source = (body as MemberExpression)?.Expression;
+
+            while (source is UnaryExpression conversion)
+                source = conversion.Operand;
+
+            if (body is not MemberExpression memberExpression || source is not ParameterExpression)
                 throw new ArgumentException("The provided selector is not valid. Expected a simple member access expression.");
 
             return GetProperty<TEntity>(memberExpression.Member.Name);

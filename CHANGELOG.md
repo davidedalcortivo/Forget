@@ -98,6 +98,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `ALL_TAB_COLUMNS`, instead of a PL/SQL block that tried conversions on the server until one worked. With a table of 40
   columns it went from about 15 to 8 ms, once per entity and database. A value too long for a `RAW` column now gives
   `ORA-12899`, as in `Insert`, and not `ORA-25137`.
+- On every provider, `UpdateRange` and `UpsertRange` send only the columns they use. They also sent the ones that the
+  database computes and, in an upsert with a `[UpsertKey]`, the generated identifier. On SQL Server, which has a limit on
+  the parameters of a command, an `UpsertRange` of 2,000 rows with both went from about 88 to 74 ms.
 - `GetByIdRange` on a closed connection opens it once, and not once for every command.
 
 ### Fixed
@@ -112,6 +115,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - On SQL Server, writing an entity with a `byte[]` property that is `null` failed with "Implicit conversion from data
   type nvarchar to varbinary is not allowed", in every insert, update and upsert, single or multi-row. The `null` is now
   sent as binary. The other providers were not affected.
+- A filter that takes a value from another object, such as `x => x.CustomerId == customer.Id`, failed with
+  `NotSupportedException` when a base class declares that property and the application had already used it, in another
+  filter, with a different class that inherits it.
+- A selector that goes through another object, such as `x => x.Category.Name` in a `FilterDescriptor`, a
+  `SortDescriptor` or an aggregate, used the `Name` column of the entity itself, without an error. It is now refused with
+  an `ArgumentException`.
+- `DeleteRange` with an entity whose key is `null` failed with a `NullReferenceException` when it was the first one.
+  Otherwise, when the key was a number, it deleted the row with key 0, if there was one. Such an entity is now skipped,
+  as in `Delete`.
+- `GetFirst`, `GetFirstOrDefault` and `GetPage` sort by the key when there are no sort descriptors, but when the caller
+  passed an empty list they added the key to that list too.
 - On SQL Server, `UpdateRange`, `InsertRange` and `UpsertRange` on columns encrypted with Always Encrypted failed with
   "Operand type clash" when some values were null, or were decimals with a different number of digits.
 - A text longer than its column was cut without an error by `UpdateRange` on PostgreSQL, and by `UpdateRange`,

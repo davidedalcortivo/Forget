@@ -43,6 +43,14 @@ namespace Forget.Tests.MySql
                     `IsActive` TINYINT(1) NOT NULL,
                     `Price` DECIMAL(18,2) NOT NULL
                 );
+
+                CREATE TABLE `ComputedRow` (
+                    `Id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `Code` VARCHAR(50) NOT NULL UNIQUE,
+                    `Quantity` INT NOT NULL,
+                    `Price` DECIMAL(18,2) NOT NULL,
+                    `Total` DECIMAL(18,2) GENERATED ALWAYS AS (`Quantity` * `Price`) VIRTUAL
+                );
                 """;
             await command.ExecuteNonQueryAsync();
 

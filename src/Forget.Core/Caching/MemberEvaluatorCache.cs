@@ -39,7 +39,7 @@ namespace Forget.Core.Caching
                 {
                     ParameterExpression param = Expression.Parameter(typeof(object), "x");
                     Expression target = Expression.Convert(
-                        Expression.MakeMemberAccess(Expression.Convert(param, expr.Expression.Type), member),
+                        Expression.MakeMemberAccess(Expression.Convert(param, m.DeclaringType!), m),
                         typeof(object)
                     );
 

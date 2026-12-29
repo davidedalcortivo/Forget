@@ -175,7 +175,6 @@ namespace Forget.PostgreSql.Strategies
         public override SqlTemplate UpdateRangeSqlBuilder<TEntity>() where TEntity : class
         {
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
-            ImmutableArray<PropertyInfo> updateProperties = EntityInfoCache<TEntity>.UpdateProperties;
             ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
 
             string idColumn = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idProperty.Name]);
@@ -184,7 +183,7 @@ namespace Forget.PostgreSql.Strategies
 
             StringBuilder sqlBuffer = new();
 
-            sqlBuffer.Append(BuildUpdateFromSourceSql<TEntity>([idProperty, .. updateProperties], updateProperties));
+            sqlBuffer.Append(BuildUpdateFromSourceSql<TEntity>(EntityInfoCache<TEntity>.UpdateRangeProperties, EntityInfoCache<TEntity>.UpdateProperties));
             sqlBuffer.AppendWhereClause($"{targetTable}.{idColumn} = {sourceTable}.{idColumn}", string.Empty);
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
 

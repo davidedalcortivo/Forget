@@ -14,14 +14,6 @@ namespace Forget.PostgreSql.Strategies
 {
     internal sealed partial class DbCommandStrategy : BaseDbCommandStrategy<SqlBuilderStrategy>
     {
-        private DbColumnInfo[] GetColumns<TEntity>(DbConnection connection, IReadOnlyList<PropertyInfo> properties) where TEntity : class
-        {
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
-            IDictionary<string, DbColumnInfo> columns = DbColumnInfoCache<TEntity>.GetDictValue(SqlDialectStrategy.GetConnectionId(connection));
-
-            return [.. properties.Select(x => columns[columnNamesByPropertyName[x.Name]])];
-        }
-
         private List<DbCommandInfo> BuildSourceRangeCommands<TEntity>(DbConnection connection, SqlTemplate sqlTemplate, TEntity[] entities, IReadOnlyList<PropertyInfo> properties, int batchSize) where TEntity : class
         {
             ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;

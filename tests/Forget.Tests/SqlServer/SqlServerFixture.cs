@@ -50,6 +50,14 @@ namespace Forget.Tests.SqlServer
                     Audit DATETIME2 NULL
                 );
 
+                CREATE TABLE dbo.ComputedRow (
+                    Id INT IDENTITY(1,1) PRIMARY KEY,
+                    Code NVARCHAR(50) NOT NULL UNIQUE,
+                    Quantity INT NOT NULL,
+                    Price DECIMAL(18,2) NOT NULL,
+                    Total AS (Quantity * Price)
+                );
+
                 CREATE TABLE dbo.UpsertProduct (
                     Id INT IDENTITY(1,1) PRIMARY KEY,
                     Sku NVARCHAR(50) NOT NULL UNIQUE,

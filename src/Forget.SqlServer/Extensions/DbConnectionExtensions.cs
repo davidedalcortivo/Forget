@@ -1051,8 +1051,8 @@ namespace Forget.SqlServer.Extensions
         public static int UpdateRange<TEntity>(this SqlConnection connection, IEnumerable<TEntity> entities, int batchSize = 500, SqlTransaction? transaction = null, int? commandTimeout = null) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
-            batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / properties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / properties.Length;
+            ImmutableArray<PropertyInfo> updateRangeProperties = EntityInfoCache<TEntity>.UpdateRangeProperties;
+            batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / updateRangeProperties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / updateRangeProperties.Length;
 
             return DbExecutionStrategy.Instance.UpdateRangeImplAsync(connection, true, entities, batchSize, 0, transaction, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
         }
@@ -1316,8 +1316,8 @@ namespace Forget.SqlServer.Extensions
         public static int UpsertRange<TEntity>(this SqlConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500, SqlTransaction? transaction = null, int? commandTimeout = null) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
-            batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / properties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / properties.Length;
+            ImmutableArray<PropertyInfo> updateInsertProperties = EntityInfoCache<TEntity>.UpdateInsertProperties;
+            batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / updateInsertProperties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / updateInsertProperties.Length;
 
             return DbExecutionStrategy.Instance.UpsertRangeImplAsync(connection, true, entities, populateIds, batchSize, 0, transaction, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
         }

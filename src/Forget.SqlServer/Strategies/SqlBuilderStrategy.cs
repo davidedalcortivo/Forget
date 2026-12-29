@@ -119,7 +119,7 @@ namespace Forget.SqlServer.Strategies
             StringBuilder sqlBuffer = new();
             string clause = $"{targetTable}.{idColumn} = {sourceTable}.{idColumn}";
 
-            AppendUpdateRange<TEntity>(sqlBuffer, EntityInfoCache<TEntity>.UpdateProperties, sourceTable, targetTable, clause, null);
+            AppendUpdateRange<TEntity>(sqlBuffer, EntityInfoCache<TEntity>.UpdateRangeProperties, EntityInfoCache<TEntity>.UpdateProperties, sourceTable, targetTable, clause, null);
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
 
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);

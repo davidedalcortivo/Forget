@@ -81,6 +81,16 @@ namespace Forget.Tests.Oracle
                 """);
 
             await ExecuteAsync(Connection, """
+                CREATE TABLE "ComputedRow" (
+                    "Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                    "Code" VARCHAR2(50) NOT NULL UNIQUE,
+                    "Quantity" NUMBER(10) NOT NULL,
+                    "Price" NUMBER(18,2) NOT NULL,
+                    "Total" NUMBER(18,2) GENERATED ALWAYS AS ("Quantity" * "Price") VIRTUAL
+                )
+                """);
+
+            await ExecuteAsync(Connection, """
                 CREATE TABLE "UpsertProduct" (
                     "Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                     "Sku" VARCHAR2(50) NOT NULL UNIQUE,

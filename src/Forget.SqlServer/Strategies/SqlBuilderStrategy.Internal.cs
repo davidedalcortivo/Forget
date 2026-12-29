@@ -112,7 +112,7 @@ namespace Forget.SqlServer.Strategies
         {
             string tableName = EntityInfoCache<TEntity>.TableName;
             string? schemaName = EntityInfoCache<TEntity>.SchemaName;
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
+            ImmutableArray<PropertyInfo> sourceProperties = EntityInfoCache<TEntity>.UpdateInsertProperties;
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
 
             string idColumn = RenderIdColumn<TEntity>();
@@ -126,7 +126,7 @@ namespace Forget.SqlServer.Strategies
             if (populateIds)
                 AppendGeneratedIdTable<TEntity>(sqlBuffer);
 
-            AppendUpdateRange<TEntity>(sqlBuffer, EntityInfoCache<TEntity>.UpsertProperties, sourceTable, targetTable, null, rowIndexColumn);
+            AppendUpdateRange<TEntity>(sqlBuffer, sourceProperties, EntityInfoCache<TEntity>.UpsertProperties, sourceTable, targetTable, null, rowIndexColumn);
             sqlBuffer.AppendLine();
             sqlBuffer.AppendLine("ON");
             AppendUpsertKeyEquals<TEntity>(sqlBuffer, sourceTable, targetTable, "    ");
@@ -157,7 +157,7 @@ namespace Forget.SqlServer.Strategies
             sqlBuffer.Append(sourceTable);
             sqlBuffer.Append(" (");
             AppendRowIndexColumn(sqlBuffer, rowIndexColumn);
-            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, properties, null, string.Empty, false, true);
+            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, sourceProperties, null, string.Empty, false, true);
             sqlBuffer.AppendLine(")");
             sqlBuffer.AppendLine("WHERE NOT EXISTS (");
             sqlBuffer.AppendLine("    SELECT");
@@ -451,10 +451,8 @@ namespace Forget.SqlServer.Strategies
             sqlBuffer.Append(", ");
         }
 
-        private void AppendUpdateRange<TEntity>(StringBuilder sqlBuffer, IReadOnlyList<PropertyInfo> updateProperties, string sourceTable, string targetTable, string? clause, string? rowIndexColumn) where TEntity : class
+        private void AppendUpdateRange<TEntity>(StringBuilder sqlBuffer, IReadOnlyList<PropertyInfo> sourceProperties, IReadOnlyList<PropertyInfo> updateProperties, string sourceTable, string targetTable, string? clause, string? rowIndexColumn) where TEntity : class
         {
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
-
             sqlBuffer.Append("UPDATE ");
             sqlBuffer.AppendLine(targetTable);
             sqlBuffer.Append("SET");
@@ -472,7 +470,7 @@ namespace Forget.SqlServer.Strategies
             sqlBuffer.Append(sourceTable);
             sqlBuffer.Append(" (");
             AppendRowIndexColumn(sqlBuffer, rowIndexColumn);
-            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, properties, null, string.Empty, false, true);
+            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, sourceProperties, null, string.Empty, false, true);
             sqlBuffer.Append(')');
             sqlBuffer.AppendOnClause(clause, string.Empty);
         }

@@ -90,7 +90,7 @@ namespace Forget.SqlServer.Strategies
             ArgumentNullException.ThrowIfNull(entities);
 
             TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
+            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.UpdateInsertProperties;
             ImmutableArray<PropertyInfo> upsertKeyProperties = EntityInfoCache<TEntity>.UpsertKeyProperties;
             SqlTemplate upsertRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdUpsertRangeSql;
 
@@ -136,7 +136,7 @@ namespace Forget.SqlServer.Strategies
             if (entityArray.Length == 0)
                 return [];
 
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
+            ImmutableArray<PropertyInfo> properties = updateOnly ? EntityInfoCache<TEntity>.UpdateRangeProperties : EntityInfoCache<TEntity>.UpdateInsertProperties;
 
             return BuildRangeCommands(entityArray.Length, batchSize, chunkSize, (batchBuffer, batchStart, start, end, parameters) =>
             {

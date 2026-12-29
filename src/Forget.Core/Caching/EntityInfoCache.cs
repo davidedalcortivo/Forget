@@ -21,6 +21,7 @@ namespace Forget.Core.Caching
         public static ImmutableArray<PropertyInfo> UpsertProperties { get; }
         public static ImmutableArray<PropertyInfo> UpsertKeyProperties { get; }
         public static ImmutableArray<PropertyInfo> GeneratedUpsertKeyProperties { get; }
+        public static ImmutableArray<PropertyInfo> UpdateRangeProperties { get; }
         public static ImmutableArray<PropertyInfo> UpdateInsertProperties { get; }
         public static ImmutableDictionary<string, string> ColumnNamesByPropertyName { get; }
         public static ImmutableDictionary<string, PropertyInfo> PropertiesByPropertyName { get; }
@@ -96,7 +97,8 @@ namespace Forget.Core.Caching
                 UpsertKeyProperties = [IdProperty];
 
             GeneratedUpsertKeyProperties = [.. UpsertKeyProperties.Where(x => x.GetCustomAttribute<DatabaseGeneratedAttribute>()?.DatabaseGeneratedOption == DatabaseGeneratedOption.Identity)];
-            UpdateInsertProperties = [.. InsertProperties.Union(UpsertKeyProperties)];
+            UpdateRangeProperties = [.. Properties.Where(x => x == IdProperty || UpdateProperties.Contains(x))];
+            UpdateInsertProperties = [.. Properties.Where(x => InsertProperties.Contains(x) || UpsertKeyProperties.Contains(x))];
 
             ImmutableDictionary<string, string>.Builder columnNamesByPropertyNameBuilder = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.OrdinalIgnoreCase);
             ImmutableDictionary<string, PropertyInfo>.Builder propertiesByPropertyNameBuilder = ImmutableDictionary.CreateBuilder<string, PropertyInfo>(StringComparer.OrdinalIgnoreCase);

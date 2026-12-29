@@ -16,5 +16,22 @@ namespace Forget.Core.Utilities
         {
             return parameter.Value is null or DBNull;
         }
+
+        public static Array CreateArray(IReadOnlyList<object> values, int start, int end)
+        {
+            Type valueType = values[start].GetType();
+            Type elementType = valueType.IsEnum ? Enum.GetUnderlyingType(valueType) : valueType;
+
+            if (elementType == typeof(byte))
+                elementType = typeof(short);
+
+            bool convert = elementType != valueType;
+            Array array = Array.CreateInstance(elementType, end - start);
+
+            for (int i = start; i < end; i++)
+                array.SetValue(convert ? Convert.ChangeType(values[i], elementType) : values[i], i - start);
+
+            return array;
+        }
     }
 }
