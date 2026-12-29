@@ -176,8 +176,6 @@ namespace Forget.SqlServer.Strategies
                 sqlBuffer.AppendLine();
                 sqlBuffer.AppendLine("ORDER BY");
                 sqlBuffer.Append("    ");
-                sqlBuffer.Append(sourceTable);
-                sqlBuffer.Append('.');
                 sqlBuffer.Append(rowIndexColumn);
             }
 

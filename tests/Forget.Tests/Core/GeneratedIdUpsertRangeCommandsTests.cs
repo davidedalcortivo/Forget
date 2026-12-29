@@ -255,7 +255,7 @@ namespace Forget.Tests.Core
                         )
                 )
                 ORDER BY
-                    [Source].[RowIndex];
+                    [RowIndex];
 
                 SELECT
                     COALESCE([Target].[Id], [Inserted].[Id]) AS [Id]

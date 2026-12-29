@@ -119,6 +119,7 @@ namespace Forget.Tests.Core
                         :Price_0
                     )
                     RETURNING "Id" INTO :p_0_0;
+
                     INSERT INTO "shop"."Products" (
                         "Name",
                         "UnitPrice"

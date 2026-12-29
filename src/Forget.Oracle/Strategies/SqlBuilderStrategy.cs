@@ -324,7 +324,7 @@ namespace Forget.Oracle.Strategies
             sqlBuffer.Append(RenderIdColumn<TEntity>());
             sqlBuffer.Append(" INTO ");
             sqlBuffer.Append(SqlDialectStrategy.Placeholder);
-            sqlBuffer.Append(';');
+            sqlBuffer.AppendLine(";");
 
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
         }
@@ -334,7 +334,7 @@ namespace Forget.Oracle.Strategies
             StringBuilder sqlBuffer = new();
 
             sqlBuffer.AppendLine("BEGIN");
-            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.Append(SqlDialectStrategy.Placeholder);
             sqlBuffer.Append("END;");
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
 
