@@ -2,15 +2,15 @@
 
 Forget against hand-written Dapper and EF Core, on PostgreSQL, with [BenchmarkDotNet](https://benchmarkdotnet.org/).
 You need the .NET 10 SDK and Docker: every benchmark starts its own PostgreSQL 16 container (Testcontainers) with a table
-of 10,000 rows.
+of 50,000 rows.
 
 ```bash
 dotnet run -c Release --project benchmarks/Forget.Benchmarks -- --filter "*"
 ```
 
 The whole run takes about 45 minutes, most of it `RangeBenchmarks` (the 10,000-row writes, run the naive way, are slow by
-design; see below). Use `--filter "*SingleRow*"` (or `*Filter*`, `*Range*`, `*Generation*`) to run one group, and
-`--job short` for a quick look that is not precise enough to quote.
+design; see below). Use `--filter "*SingleRow*"` (or `*Filter*`, `*Range*`, `*GeneratedId*`, `*Generation*`) to run one
+group, and `--job short` for a quick look that is not precise enough to quote.
 
 ## What is measured
 
@@ -19,22 +19,24 @@ design; see below). Use `--filter "*SingleRow*"` (or `*Filter*`, `*Range*`, `*Ge
 | `SingleRowBenchmarks` | `GetById`, `Update`, `Insert` | Dapper, Forget, EF Core |
 | `FilterBenchmarks` | `GetAll` with a filter, `GetAll` with `Contains` on 10 ids, `GetAll` with `StartsWith`, `GetPage` with a filter, a sort and a page | Dapper, Forget, EF Core |
 | `RangeBenchmarks` | `GetByIdRange`, `UpdateRange`, `InsertRange`, with 100, 1000 and 10,000 rows, out of a table of 50,000 | Dapper, Forget, EF Core |
+| `GeneratedIdBenchmarks` | `InsertRange` that sets the generated keys on the entities (`populateIds: true`), with 100, 1000 and 10,000 rows | Dapper, Forget, EF Core |
 | `GenerationBenchmarks` | Building the command of `GetById` (and its typed overload), `GetAll` and `GetPage`, without a database | Forget |
 | `RangeGenerationBenchmarks` | Building the commands of `GetByIdRange` and `DeleteRange` (and their typed overloads) for 100, 1000 and 10,000 ids, without a database | Forget |
 
 For the writes, Dapper sends one statement per row, which is what `Execute` does with a list. A bulk load (such as
-`COPY`, or one statement with an array per column) is a different operation and is not compared here. `GetByIdRange` has
-four Forget variants: `GetByIdRange_Forget` uses the default `batchSize` (500, what a caller gets without passing one),
-and `GetByIdRange_Forget_OneRoundTrip` sets `batchSize` to the id count, so it always does one round trip like Dapper's
-and EF Core's own query. The two `_Typed` variants make the same two calls with `GetByIdRange<Product, int>`, which takes
-the ids as an `int` sequence instead of a non-generic one, the way Dapper and EF Core are given them; see below for why
-they differ.
+`COPY`, or one statement with an array per column) is a different operation and is not compared here, and neither is
+`UpsertRange`, because EF Core has no upsert. `GetByIdRange` has two Forget variants: the `_Typed` one makes the same call
+with `GetByIdRange<Product, int>`, which takes the ids as an `int` sequence instead of a non-generic one, the way Dapper
+and EF Core are given them; see below for why they differ.
 
 ## How it is kept fair
 
 - Every library uses the same open connection. EF Core creates a new `DbContext` for each operation, as an application
   does, and reads without change tracking.
 - The filters use a value captured from a variable, as a filter built from a request does, not a literal.
+- Forget and EF Core use the same batch size, so they send the same number of commands. The writes use 500 rows, which is
+  the default of Forget (`MaxBatchSize(500)` for EF Core, whose own default on PostgreSQL is 1000). `GetByIdRange` sends
+  all the ids in one query, as Dapper and EF Core do.
 - Writes commit: Dapper and Forget inside an explicit transaction, EF Core through `SaveChanges`, which has its own.
 - Before measuring, the setup runs every variant once and stops if it does not return, or store, the same rows as the
   Dapper baseline. A benchmark that compares different work does not run.
@@ -57,17 +59,12 @@ the absolute values. The reads spend most of their time waiting for the database
 libraries are small there; `GenerationBenchmarks` is the place to see what Forget itself costs. The writes are the most
 sensitive to the disk and vary the most from one run to the next.
 
-### GetByIdRange: reads don't need batching, so Forget's own batch is what costs here
+### GetByIdRange: what the default batch size costs
 
-`GetByIdRange_Forget`'s number gets worse as the id count grows (about 1.05x Dapper at 100, 1.3x at 1000, 1.7x at
-10,000), while EF Core's gets *better*, from about 1.3x down to 1.0x. The reason is that `GetByIdRange_Forget` batches at
-500 ids by default (a batch smaller than the whole call exists both to stay under other engines' parameter limits, like
-SQL Server's 2100 per command, and to avoid handing the database one statement with thousands of parameters),
-so more ids means more round trips (2 at 1000, 20 at 10,000), while Dapper's and EF Core's own `= ANY(...)`/`IN (...)`
-send them all in a single query regardless of count. `GetByIdRange_Forget_OneRoundTrip` (`batchSize` set to the id count)
-removes that variable: about 1.11x, 1.04x and 1.04x at 100, 1000 and 10,000, so the round trips are most of the gap at
-1000 and 10,000. The exact cost of an extra round trip also varies a bit with the network path of the day (WSL 2, see
-below), which is why this specific number is the least stable one in the whole suite.
+With all the ids in one query, `GetByIdRange_Forget` takes about 1.11x, 1.04x and 1.04x the time of Dapper at 100, 1000 and
+10,000 ids. By default Forget sends a query for every 500 ids, to stay under the limits of other engines, such as the 2100
+parameters per command of SQL Server. More ids then mean more round trips (2 at 1000, 20 at 10,000), and the same call
+takes about 1.3x and 1.7x the time of Dapper. On PostgreSQL, pass `batchSize: 0` to send thousands of ids in one query.
 
 ### GetByIdRange and DeleteRange with typed ids: the work on the client side nearly disappears
 
@@ -102,7 +99,7 @@ round trip, the typed call was measured at 1.05x, 1.02x and 1.03x Dapper at 100,
 1.04x and 1.04x for the non-generic one, and against 1.29x, 1.13x and 1.03x for EF Core's own query. EF Core is the
 slowest of the three below 10,000 ids (its per-call `DbContext` overhead is a bigger share of a shorter call) and roughly
 level with the typed call at 10,000. The typed call also allocates less than EF Core at every count measured: 35 KB
-against 76 at 100 ids, 298 KB against 384 at 1000, 3,129 KB against 3,573 at 10,000. With the default batch of 500 the
+against 76 at 100 ids, 298 KB against 384 at 1000, 3,129 KB against 3,573 at 10,000. With the default batch size the
 round trips dominate and the typed call is no faster. `DeleteRange` was not measured end to end against Dapper and
 EF Core (there is no `DeleteRange` group in `RangeBenchmarks`), only with `RangeGenerationBenchmarks`.
 
