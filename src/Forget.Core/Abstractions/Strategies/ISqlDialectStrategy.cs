@@ -11,6 +11,7 @@ namespace Forget.Core.Abstractions.Strategies
         string Terminator { get; }
         string Placeholder { get; }
         bool BindsListsAsArrays { get; }
+        string? NullSafeOperator { get; }
 
         string RenderIdentifier(string name);
         string RenderTable(string? schemaName, string tableName);

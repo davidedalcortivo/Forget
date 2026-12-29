@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   on SQL Server. Upserting 1,000 rows, half of them already in the table, takes about 190 ms instead of 38 on MySQL, 115
   instead of 23 on Oracle, 65 instead of 19 on PostgreSQL and 79 instead of 32 on SQL Server. `InsertRangeCommands` and
   `UpsertRangeCommands` have the same parameter.
+- Forget.Sqlite, a provider for SQLite on top of Microsoft.Data.Sqlite, with the same methods as the others. The multi-row
+  writes run one statement per row in one transaction, because SQLite has no round trips to save, and `batchSize` is how
+  many rows are prepared at a time. The README has a type handler for the types that Dapper can't read from SQLite, such
+  as `Guid`.
+- A sample that runs without installing a database: `dotnet run --project samples/Forget.Sample`.
 - Every package now contains a build for .NET 10 next to the one for .NET 8, and NuGet picks the right one. A project
   that targets .NET 8 or .NET 9 uses the .NET 8 build, with the same drivers as before.
 

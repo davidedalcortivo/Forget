@@ -136,8 +136,8 @@ namespace Forget.Core.Abstractions.Strategies
                 string column = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[propertyName]);
                 string parameter = SqlDialectStrategy.RenderParameter(parameterName);
 
-                updateKeyBuffer.AppendNullSafeEquals(column, parameter, i, updateIndentation);
-                insertKeyBuffer.AppendNullSafeEquals(column, parameter, i, "        ");
+                updateKeyBuffer.AppendNullSafeEquals(SqlDialectStrategy, column, parameter, i, updateIndentation);
+                insertKeyBuffer.AppendNullSafeEquals(SqlDialectStrategy, column, parameter, i, "        ");
                 parameters.Add(parameterName, parameterValue, SqlDialectStrategy.GetDbType(upsertKeyProperties[i].PropertyType, parameterValue));
             }
 
@@ -311,6 +311,21 @@ namespace Forget.Core.Abstractions.Strategies
 
             string sql = SqlBuilderCache<TEntity, TStrategy>.GetAllSql.Render(sqlBuffer);
             return new(sql, parameters);
+        }
+
+        protected virtual DbCommandInfo BuildUpdateCommand<TEntity>(TEntity entity, DynamicParameters parameters) where TEntity : class
+        {
+            PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
+            ImmutableArray<PropertyInfo> updateProperties = EntityInfoCache<TEntity>.UpdateProperties;
+            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
+            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
+
+            string idParameterName = SqlDialectStrategy.GetParameterName(idProperty.Name);
+
+            string clause = $"{SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idProperty.Name])} = {SqlDialectStrategy.RenderParameter(idParameterName)}";
+            parameters.Add(idParameterName, propertyGettersByPropertyName[idProperty.Name](entity));
+
+            return BuildUpdateCommand<TEntity>(updateProperties, x => propertyGettersByPropertyName[x](entity), clause, parameters);
         }
 
         protected virtual DbCommandInfo BuildUpdateCommand<TEntity>(IReadOnlyList<PropertyInfo> properties, Func<string, object?> propertyGetter, string? clause, DynamicParameters? parameters) where TEntity : class

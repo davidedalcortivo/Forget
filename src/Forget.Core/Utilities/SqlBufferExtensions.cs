@@ -148,7 +148,7 @@ namespace Forget.Core.Utilities
             return sqlBuffer;
         }
 
-        public static StringBuilder AppendNullSafeEquals(this StringBuilder sqlBuffer, string left, string right, int index, string indentation)
+        public static StringBuilder AppendNullSafeEquals(this StringBuilder sqlBuffer, ISqlDialectStrategy sqlDialectStrategy, string left, string right, int index, string indentation)
         {
             if (index > 0)
             {
@@ -158,6 +158,18 @@ namespace Forget.Core.Utilities
             }
 
             sqlBuffer.Append(indentation);
+
+            if (sqlDialectStrategy.NullSafeOperator is not null)
+            {
+                sqlBuffer.Append(left);
+                sqlBuffer.Append(' ');
+                sqlBuffer.Append(sqlDialectStrategy.NullSafeOperator);
+                sqlBuffer.Append(' ');
+                sqlBuffer.Append(right);
+
+                return sqlBuffer;
+            }
+
             sqlBuffer.AppendLine("(");
             sqlBuffer.Append(indentation);
             sqlBuffer.Append("    ");

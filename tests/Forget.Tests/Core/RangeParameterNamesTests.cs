@@ -3,8 +3,10 @@ using Forget.Core.Models;
 using Forget.MySql.Extensions;
 using Forget.Oracle.Extensions;
 using Forget.PostgreSql.Extensions;
+using Forget.Sqlite.Extensions;
 using Forget.SqlServer.Extensions;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using MySqlConnector;
 using Npgsql;
 using Oracle.ManagedDataAccess.Client;
@@ -21,6 +23,7 @@ namespace Forget.Tests.Core
         private static readonly MySqlConnection _mySql = new("Server=db1;Database=Sales;User ID=u;Password=p");
         private static readonly OracleConnection _oracle = new("User Id=SALES;Password=p;Data Source=db1:1521/XEPDB1");
         private static readonly NpgsqlConnection _postgreSql = new("Host=db1;Database=Sales;Username=u;Password=p");
+        private static readonly SqliteConnection _sqlite = new("Data Source=sales.db");
         private static readonly SqlConnection _sqlServer = new("Server=db1;Database=Sales;User Id=u;Password=p");
 
         private static Widget NewWidget(int id) => new() { Id = id, Name = $"name {id}" };
@@ -40,6 +43,9 @@ namespace Forget.Tests.Core
             AssertSameSql(_mySql.UpdateRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_mySql.InsertRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_mySql.UpsertRangeCommands(widgets, batchSize: 10), 3);
+            AssertSameSql(_sqlite.UpdateRangeCommands(widgets, batchSize: 10), 30);
+            AssertSameSql(_sqlite.InsertRangeCommands(widgets, batchSize: 10), 30);
+            AssertSameSql(_sqlite.UpsertRangeCommands(widgets, batchSize: 10), 30);
             AssertSameSql(_sqlServer.UpdateRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_sqlServer.InsertRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_sqlServer.UpsertRangeCommands(widgets, batchSize: 10), 3);
@@ -75,6 +81,8 @@ namespace Forget.Tests.Core
             AssertSameSql(_oracle.DeleteRangeCommands<Widget, int>(ids, batchSize: 10), 3);
             AssertSameSql(_postgreSql.GetByIdRangeCommands<Widget, int>(ids, batchSize: 10), 3);
             AssertSameSql(_postgreSql.DeleteRangeCommands<Widget, int>(ids, batchSize: 10), 3);
+            AssertSameSql(_sqlite.GetByIdRangeCommands<Widget, int>(ids, batchSize: 10), 3);
+            AssertSameSql(_sqlite.DeleteRangeCommands<Widget, int>(ids, batchSize: 10), 3);
             AssertSameSql(_sqlServer.GetByIdRangeCommands<Widget, int>(ids, batchSize: 10), 3);
             AssertSameSql(_sqlServer.DeleteRangeCommands<Widget, int>(ids, batchSize: 10), 3);
         }
@@ -88,6 +96,7 @@ namespace Forget.Tests.Core
                 x => _mySql.InsertRangeCommands(x, batchSize: 10),
                 x => _oracle.DeleteRangeCommands(x, batchSize: 10),
                 x => _postgreSql.DeleteRangeCommands(x, batchSize: 10),
+                x => _sqlite.DeleteRangeCommands(x, batchSize: 10),
                 x => _sqlServer.InsertRangeCommands(x, batchSize: 10)
             ], x => Assert.Equal(widgets.Chunk(10).Select(y => Assert.Single(x(y)).Sql), x(widgets).Select(y => y.Sql)));
         }

@@ -8,8 +8,8 @@ namespace Forget.Tests.Core
     /// <summary>
     /// An entity with a schema in <c>[Table]</c> is qualified with that schema in every statement. An entity without
     /// one is left unqualified, so the database resolves the table from the session, as it resolves hand-written SQL: the
-    /// database of the connection on MySQL, the current schema on Oracle, the search_path on PostgreSQL, the user's
-    /// default schema on SQL Server. Forget used to qualify it with a schema of its own (the database or user of the
+    /// database of the connection on MySQL, the current schema on Oracle, the search_path on PostgreSQL, the
+    /// main database and then the attached ones on SQLite, the user's default schema on SQL Server. Forget used to qualify it with a schema of its own (the database or user of the
     /// first connection, public, dbo), which ignored the session.
     /// </summary>
     public class TableNameTests
@@ -34,6 +34,7 @@ namespace Forget.Tests.Core
                 "MySql" => Forget.MySql.Strategies.SqlBuilderStrategy.Instance,
                 "Oracle" => Forget.Oracle.Strategies.SqlBuilderStrategy.Instance,
                 "PostgreSql" => Forget.PostgreSql.Strategies.SqlBuilderStrategy.Instance,
+                "Sqlite" => Forget.Sqlite.Strategies.SqlBuilderStrategy.Instance,
                 "SqlServer" => Forget.SqlServer.Strategies.SqlBuilderStrategy.Instance,
                 _ => throw new ArgumentOutOfRangeException(nameof(providerName), providerName, null)
             };
@@ -51,7 +52,7 @@ namespace Forget.Tests.Core
         // serialize, which a builder is not.
         public static TheoryData<string> Providers()
         {
-            return ["MySql", "Oracle", "PostgreSql", "SqlServer"];
+            return ["MySql", "Oracle", "PostgreSql", "Sqlite", "SqlServer"];
         }
 
         [Theory]

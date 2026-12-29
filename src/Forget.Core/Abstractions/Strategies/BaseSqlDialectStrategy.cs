@@ -16,6 +16,7 @@ namespace Forget.Core.Abstractions.Strategies
         public virtual string Terminator { get; } = $";{Environment.NewLine}";
         public virtual string Placeholder { get; } = "{}";
         public virtual bool BindsListsAsArrays { get; } = false;
+        public virtual string? NullSafeOperator { get; } = null;
 
         public virtual string RenderIdentifier(string name)
         {

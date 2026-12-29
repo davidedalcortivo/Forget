@@ -438,7 +438,7 @@ namespace Forget.SqlServer.Strategies
             {
                 string propertyColumn = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[upsertKeyProperties[i].Name]);
 
-                sqlBuffer.AppendNullSafeEquals($"{targetTable}.{propertyColumn}", $"{sourceTable}.{propertyColumn}", i, indentation);
+                sqlBuffer.AppendNullSafeEquals(SqlDialectStrategy, $"{targetTable}.{propertyColumn}", $"{sourceTable}.{propertyColumn}", i, indentation);
             }
         }
 

@@ -3,8 +3,10 @@ using Forget.Core.Models;
 using Forget.MySql.Extensions;
 using Forget.Oracle.Extensions;
 using Forget.PostgreSql.Extensions;
+using Forget.Sqlite.Extensions;
 using Forget.SqlServer.Extensions;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using MySqlConnector;
 using Npgsql;
 using Oracle.ManagedDataAccess.Client;
@@ -23,6 +25,7 @@ namespace Forget.Tests.Core
         private static readonly MySqlConnection _mySql = new("Server=db1;Database=Sales;User ID=u;Password=p");
         private static readonly OracleConnection _oracle = new("User Id=SALES;Password=p;Data Source=db1:1521/XEPDB1");
         private static readonly NpgsqlConnection _postgreSql = new("Host=db1;Database=Sales;Username=u;Password=p");
+        private static readonly SqliteConnection _sqlite = new("Data Source=sales.db");
         private static readonly SqlConnection _sqlServer = new("Server=db1;Database=Sales;User Id=u;Password=p");
 
         [Table("Products", Schema = "shop")]
@@ -153,6 +156,27 @@ namespace Forget.Tests.Core
         }
 
         [Fact]
+        public void Sqlite_InsertsEachRowWithACommandOfItsOwn()
+        {
+            Product[] products = NewProducts(2);
+            IReadOnlyList<DbCommandInfo> commands = _sqlite.InsertRangeCommands(products, populateIds: true);
+
+            Assert.Equal(2, commands.Count);
+            Assert.All(commands, x => Assert.Equal(Lines("""
+                INSERT INTO "shop"."Products" (
+                    "Name",
+                    "UnitPrice"
+                )
+                VALUES (
+                    @Name,
+                    @Price
+                )
+                RETURNING "Id" AS "Id";
+                """), Lines(x.Sql)));
+            Assert.Equal(products.Select(x => (x.Name, x.Price)), commands.Select(x => (x.Parameters!.Get<string>("Name"), x.Parameters!.Get<decimal?>("Price"))));
+        }
+
+        [Fact]
         public void SqlServer_WithAnIdentityKey_InsertsTheRowsInOrderAndReadsTheKeysInTheOrderTheyWereGenerated()
         {
             DbCommandInfo command = Assert.Single(_sqlServer.InsertRangeCommands(NewProducts(2), populateIds: true));
@@ -239,6 +263,7 @@ namespace Forget.Tests.Core
 
             Assert.DoesNotContain("LAST_INSERT_ID", Assert.Single(_mySql.InsertRangeCommands(products)).Sql);
             Assert.DoesNotContain("RETURNING", Assert.Single(postgreSql.InsertRangeCommands(products)).Sql);
+            Assert.All(_sqlite.InsertRangeCommands(products), x => Assert.DoesNotContain("RETURNING", x.Sql));
             Assert.DoesNotContain("OUTPUT", Assert.Single(_sqlServer.InsertRangeCommands(products)).Sql);
         }
 
@@ -247,6 +272,7 @@ namespace Forget.Tests.Core
             Assert.Contains(message, Assert.Throws<InvalidOperationException>(() => _mySql.InsertRangeCommands(entities, populateIds: true)).Message);
             Assert.Contains(message, Assert.Throws<InvalidOperationException>(() => _oracle.InsertRangeCommands(entities, populateIds: true)).Message);
             Assert.Contains(message, Assert.Throws<InvalidOperationException>(() => _postgreSql.InsertRangeCommands(entities, populateIds: true)).Message);
+            Assert.Contains(message, Assert.Throws<InvalidOperationException>(() => _sqlite.InsertRangeCommands(entities, populateIds: true)).Message);
             Assert.Contains(message, Assert.Throws<InvalidOperationException>(() => _sqlServer.InsertRangeCommands(entities, populateIds: true)).Message);
         }
 
@@ -264,6 +290,7 @@ namespace Forget.Tests.Core
             Assert.Contains("this database can't return", Assert.Throws<InvalidOperationException>(() => _mySql.InsertRangeCommands([new Document()], populateIds: true)).Message);
             Assert.Contains("this database can't return", Assert.Throws<InvalidOperationException>(() => _oracle.InsertRangeCommands([new Document()], populateIds: true)).Message);
             Assert.Single(_postgreSql.InsertRangeCommands([new Document()], populateIds: true));
+            Assert.Single(_sqlite.InsertRangeCommands([new Document()], populateIds: true));
             Assert.Single(_sqlServer.InsertRangeCommands([new Document()], populateIds: true));
         }
     }

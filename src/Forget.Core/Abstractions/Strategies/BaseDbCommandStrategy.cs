@@ -145,18 +145,7 @@ namespace Forget.Core.Abstractions.Strategies
         {
             ArgumentNullException.ThrowIfNull(entity);
 
-            PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
-            ImmutableArray<PropertyInfo> updateProperties = EntityInfoCache<TEntity>.UpdateProperties;
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
-            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
-
-            DynamicParameters parameters = new();
-            string idParameterName = SqlDialectStrategy.GetParameterName(idProperty.Name);
-
-            string clause = $"{SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idProperty.Name])} = {SqlDialectStrategy.RenderParameter(idParameterName)}";
-            parameters.Add(idParameterName, propertyGettersByPropertyName[idProperty.Name](entity));
-
-            return BuildUpdateCommand<TEntity>(updateProperties, x => propertyGettersByPropertyName[x](entity), clause, parameters);
+            return BuildUpdateCommand(entity, new());
         }
 
         public virtual DbCommandInfo UpdateCommand<TEntity>(DbConnection connection, object values, Expression<Func<TEntity, bool>>? predicate) where TEntity : class

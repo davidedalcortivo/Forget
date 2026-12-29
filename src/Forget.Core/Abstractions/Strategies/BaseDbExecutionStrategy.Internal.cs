@@ -246,16 +246,21 @@ namespace Forget.Core.Abstractions.Strategies
             EntityInfoCache<TEntity>.GeneratedIdSetter!(entity, PropertyHelper.ConvertTo(idType, id));
         }
 
+        protected virtual IEnumerable<DbCommandInfo> GetRangeCommands<TEntity>(TEntity[] entities, int batchSize, Func<TEntity[], IReadOnlyList<DbCommandInfo>> createCommands) where TEntity : class
+        {
+            return createCommands(entities);
+        }
+
         protected virtual async Task<TResult> ExecuteRangeCommandImplAsync<TResult>(bool sync, DbCommandInfo command, Func<Task<TResult>> execute, DbTransaction? transaction, CancellationToken cancellationToken)
         {
             return await execute().ConfigureAwait(false);
         }
 
-        protected virtual async Task<int> ExecuteRangeImplAsync(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken)
+        protected virtual async Task<int> ExecuteRangeImplAsync(DbConnection connection, bool sync, IEnumerable<DbCommandInfo> commands, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken)
         {
             EnsureTransaction(connection, transaction);
 
-            if (commands.Count == 0)
+            if (commands.TryGetNonEnumeratedCount(out int count) && count == 0)
                 return 0;
 
             return await ExecuteInTransactionImplAsync(connection, sync, async x =>
@@ -269,11 +274,11 @@ namespace Forget.Core.Abstractions.Strategies
             }, transaction, cancellationToken).ConfigureAwait(false);
         }
 
-        protected virtual async Task<int> ExecuteGeneratedIdRangeImplAsync<TEntity>(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, TEntity[] entities, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        protected virtual async Task<int> ExecuteGeneratedIdRangeImplAsync<TEntity>(DbConnection connection, bool sync, IEnumerable<DbCommandInfo> commands, TEntity[] entities, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             EnsureTransaction(connection, transaction);
 
-            if (commands.Count == 0)
+            if (entities.Length == 0)
                 return 0;
 
             Type idType = EntityInfoCache<TEntity>.IdProperty.PropertyType;
@@ -396,6 +401,50 @@ namespace Forget.Core.Abstractions.Strategies
                     }
                 }
             }, cancellationToken).ConfigureAwait(false);
+        }
+
+        protected virtual async Task<TResult> ExecuteInSavepointImplAsync<TResult>(bool sync, Func<Task<TResult>> execute, DbTransaction transaction, CancellationToken cancellationToken)
+        {
+            string savepoint = "FORGET_RANGE";
+
+            if (sync)
+                transaction.Save(savepoint);
+            else
+                await transaction.SaveAsync(savepoint, cancellationToken).ConfigureAwait(false);
+
+            try
+            {
+                TResult result = await execute().ConfigureAwait(false);
+
+                if (sync)
+                    transaction.Release(savepoint);
+                else
+                    await transaction.ReleaseAsync(savepoint, cancellationToken).ConfigureAwait(false);
+
+                return result;
+            }
+            catch
+            {
+                try
+                {
+                    if (sync)
+                    {
+                        transaction.Rollback(savepoint);
+                        transaction.Release(savepoint);
+                    }
+                    else
+                    {
+                        await transaction.RollbackAsync(savepoint, CancellationToken.None).ConfigureAwait(false);
+                        await transaction.ReleaseAsync(savepoint, CancellationToken.None).ConfigureAwait(false);
+                    }
+                }
+                catch
+                {
+
+                }
+
+                throw;
+            }
         }
 
         protected virtual async Task<TProperty?> ExecuteScalarImplAsync<TProperty>(DbConnection connection, bool sync, DbCommandInfo command, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken)

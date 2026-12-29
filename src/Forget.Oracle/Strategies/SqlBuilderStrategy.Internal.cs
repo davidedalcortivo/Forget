@@ -97,7 +97,7 @@ namespace Forget.Oracle.Strategies
             {
                 string propertyColumn = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[upsertKeyProperties[i].Name]);
 
-                sqlBuffer.AppendNullSafeEquals($"{targetTable}.{propertyColumn}", $"{sourceTable}.{propertyColumn}", i, "    ");
+                sqlBuffer.AppendNullSafeEquals(SqlDialectStrategy, $"{targetTable}.{propertyColumn}", $"{sourceTable}.{propertyColumn}", i, "    ");
             }
 
             sqlBuffer.AppendLine();

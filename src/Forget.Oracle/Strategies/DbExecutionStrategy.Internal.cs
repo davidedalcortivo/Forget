@@ -2,7 +2,6 @@
 using Forget.Core.Abstractions.Strategies;
 using Forget.Core.Models;
 using Forget.Oracle.Utilities;
-using Oracle.ManagedDataAccess.Client;
 using System.Data.Common;
 
 
@@ -36,36 +35,10 @@ namespace Forget.Oracle.Strategies
 
         protected override async Task<TResult> ExecuteRangeCommandImplAsync<TResult>(bool sync, DbCommandInfo command, Func<Task<TResult>> execute, DbTransaction? transaction, CancellationToken cancellationToken)
         {
-            if (transaction is not OracleTransaction oracleTransaction || command.Parameters is not ArrayDynamicParameters)
+            if (transaction is null || command.Parameters is not ArrayDynamicParameters)
                 return await execute().ConfigureAwait(false);
 
-            string savepoint = "FORGET_RANGE";
-
-            if (sync)
-                oracleTransaction.Save(savepoint);
-            else
-                await oracleTransaction.SaveAsync(savepoint, cancellationToken).ConfigureAwait(false);
-
-            try
-            {
-                return await execute().ConfigureAwait(false);
-            }
-            catch
-            {
-                try
-                {
-                    if (sync)
-                        oracleTransaction.Rollback(savepoint);
-                    else
-                        await oracleTransaction.RollbackAsync(savepoint, CancellationToken.None).ConfigureAwait(false);
-                }
-                catch
-                {
-
-                }
-
-                throw;
-            }
+            return await ExecuteInSavepointImplAsync(sync, execute, transaction, cancellationToken).ConfigureAwait(false);
         }
     }
 }

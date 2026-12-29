@@ -66,18 +66,19 @@ namespace Forget.Tests.Core
             public string Sku { get; set; } = string.Empty;
         }
 
-        private static void AssertSources<TEntity>(GeneratedIdSource mySql, GeneratedIdSource oracle, GeneratedIdSource postgreSql, GeneratedIdSource sqlServer) where TEntity : class
+        private static void AssertSources<TEntity>(GeneratedIdSource mySql, GeneratedIdSource oracle, GeneratedIdSource postgreSql, GeneratedIdSource sqlite, GeneratedIdSource sqlServer) where TEntity : class
         {
             Assert.Equal(mySql, Forget.MySql.Strategies.SqlDialectStrategy.Instance.GetGeneratedIdSource<TEntity>());
             Assert.Equal(oracle, Forget.Oracle.Strategies.SqlDialectStrategy.Instance.GetGeneratedIdSource<TEntity>());
             Assert.Equal(postgreSql, Forget.PostgreSql.Strategies.SqlDialectStrategy.Instance.GetGeneratedIdSource<TEntity>());
+            Assert.Equal(sqlite, Forget.Sqlite.Strategies.SqlDialectStrategy.Instance.GetGeneratedIdSource<TEntity>());
             Assert.Equal(sqlServer, Forget.SqlServer.Strategies.SqlDialectStrategy.Instance.GetGeneratedIdSource<TEntity>());
         }
 
         private static void AssertNeverRead<TEntity>() where TEntity : class
         {
             Assert.Null(EntityInfoCache<TEntity>.GeneratedIdSetter);
-            AssertSources<TEntity>(GeneratedIdSource.None, GeneratedIdSource.None, GeneratedIdSource.None, GeneratedIdSource.None);
+            AssertSources<TEntity>(GeneratedIdSource.None, GeneratedIdSource.None, GeneratedIdSource.None, GeneratedIdSource.None, GeneratedIdSource.None);
         }
 
         [Fact]
@@ -97,19 +98,19 @@ namespace Forget.Tests.Core
         [Fact]
         public void ANumericKey_IsReadByEveryProvider()
         {
-            AssertSources<NumericKey>(GeneratedIdSource.ResultSet, GeneratedIdSource.OutputParameter, GeneratedIdSource.ResultSet, GeneratedIdSource.OutputParameter);
+            AssertSources<NumericKey>(GeneratedIdSource.ResultSet, GeneratedIdSource.OutputParameter, GeneratedIdSource.ResultSet, GeneratedIdSource.ResultSet, GeneratedIdSource.OutputParameter);
         }
 
         [Fact]
         public void AComputedKey_IsNotTakenFromTheIdentityOfTheTable()
         {
-            AssertSources<ComputedKey>(GeneratedIdSource.None, GeneratedIdSource.OutputParameter, GeneratedIdSource.ResultSet, GeneratedIdSource.ResultSet);
+            AssertSources<ComputedKey>(GeneratedIdSource.None, GeneratedIdSource.OutputParameter, GeneratedIdSource.ResultSet, GeneratedIdSource.ResultSet, GeneratedIdSource.ResultSet);
         }
 
         [Fact]
         public void AGuidKey_IsReadWhereTheDatabaseGivesItBack()
         {
-            AssertSources<GuidKey>(GeneratedIdSource.None, GeneratedIdSource.None, GeneratedIdSource.ResultSet, GeneratedIdSource.ResultSet);
+            AssertSources<GuidKey>(GeneratedIdSource.None, GeneratedIdSource.None, GeneratedIdSource.ResultSet, GeneratedIdSource.ResultSet, GeneratedIdSource.ResultSet);
         }
 
         [Fact]

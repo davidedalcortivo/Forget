@@ -70,6 +70,21 @@ namespace Forget.Tests.Core
             Assert.Equal("TO_CHAR(x)", dialect.CastAsString("x"));
         }
 
+        [Fact]
+        public void Sqlite_UsesDoubleQuotesAndCastsToText()
+        {
+            Forget.Sqlite.Strategies.SqlDialectStrategy dialect = Forget.Sqlite.Strategies.SqlDialectStrategy.Instance;
+
+            Assert.Equal("\"Name\"", dialect.RenderIdentifier("Name"));
+            Assert.Equal("\"a\"\"b\"", dialect.RenderIdentifier("a\"b"));
+            Assert.Equal("@p_0", dialect.RenderParameter("p_0"));
+            Assert.Equal("a || b", dialect.Concat("a", "b"));
+            Assert.Equal("\"Id\" IN @p_0", dialect.In("\"Id\"", "@p_0", false));
+            Assert.Equal("\"Id\" IN @p_0", dialect.In("\"Id\"", "@p_0", true));
+            Assert.Equal("\"Active\" = 1", dialect.IsTrue("\"Active\""));
+            Assert.Equal("CAST(x AS TEXT)", dialect.CastAsString("x"));
+        }
+
         [Theory]
         [MemberData(nameof(DialectStrategies.All), MemberType = typeof(DialectStrategies))]
         public void EscapeLike_EscapesWildcardsButLeavesQuotesAlone(string dialectName, object dialectObject)
@@ -92,7 +107,7 @@ namespace Forget.Tests.Core
 
             // MySQL applies C-style backslash escaping inside string literals by default, so the ESCAPE clause's
             // literal must contain two backslash characters for MySQL's own parser to collapse them into the one
-            // literal backslash actually meant as the escape character, unlike the other three providers, whose
+            // literal backslash actually meant as the escape character, unlike the other providers, whose
             // string literals don't treat backslash specially.
             Assert.Equal("col LIKE pat ESCAPE '\\\\'", dialect.Like("col", "pat"));
         }
@@ -111,11 +126,15 @@ namespace Forget.Tests.Core
         [Theory]
         [InlineData("MySql")]
         [InlineData("PostgreSql")]
-        public void Pagination_MySqlAndPostgreSql_UseLimitOffset(string dialectName)
+        [InlineData("Sqlite")]
+        public void Pagination_MySqlPostgreSqlAndSqlite_UseLimitOffset(string dialectName)
         {
-            ISqlDialectStrategy dialect = dialectName == "MySql"
-                ? Forget.MySql.Strategies.SqlDialectStrategy.Instance
-                : Forget.PostgreSql.Strategies.SqlDialectStrategy.Instance;
+            ISqlDialectStrategy dialect = dialectName switch
+            {
+                "MySql" => Forget.MySql.Strategies.SqlDialectStrategy.Instance,
+                "PostgreSql" => Forget.PostgreSql.Strategies.SqlDialectStrategy.Instance,
+                _ => Forget.Sqlite.Strategies.SqlDialectStrategy.Instance
+            };
 
             string expected = string.Join(Environment.NewLine,
                 "",

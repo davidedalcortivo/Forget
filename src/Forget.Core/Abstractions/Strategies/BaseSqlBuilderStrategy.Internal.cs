@@ -73,7 +73,7 @@ namespace Forget.Core.Abstractions.Strategies
 
                 if (!generatedUpsertKeyProperties.Contains(upsertKeyProperties[i]))
                 {
-                    sqlBuffer.AppendNullSafeEquals($"{targetTable}.{column}", $"{sourceTable}.{column}", i, indentation);
+                    sqlBuffer.AppendNullSafeEquals(SqlDialectStrategy, $"{targetTable}.{column}", $"{sourceTable}.{column}", i, indentation);
                     continue;
                 }
 

@@ -1,5 +1,6 @@
 using Forget.Core.Abstractions.Strategies;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using MySqlConnector;
 using Npgsql;
 using Oracle.ManagedDataAccess.Client;
@@ -15,6 +16,7 @@ namespace Forget.Tests.Core
             ("MySql", Forget.MySql.Strategies.SqlDialectStrategy.Instance, new MySqlConnection("Server=db1;Port=3307;Database=Sales;User ID=u;Password=p"), "mysql://db1:3307/Sales"),
             ("Oracle", Forget.Oracle.Strategies.SqlDialectStrategy.Instance, new OracleConnection("User Id=SALES;Password=p;Data Source=db1:1521/XEPDB1"), "oracle://db1:1521/XEPDB1/SALES"),
             ("PostgreSql", Forget.PostgreSql.Strategies.SqlDialectStrategy.Instance, new NpgsqlConnection("Host=db1;Port=5433;Database=Sales;Username=u;Password=p"), "postgresql://db1:5433/Sales/"),
+            ("Sqlite", Forget.Sqlite.Strategies.SqlDialectStrategy.Instance, new SqliteConnection("Data Source=sales.db;Password=p"), "sqlite://sales.db"),
             ("SqlServer", Forget.SqlServer.Strategies.SqlDialectStrategy.Instance, new SqlConnection("Server=db1,1433;Database=Sales;User Id=u;Password=p;TrustServerCertificate=true"), "sqlserver://db1,1433/Sales/u")
         ];
 

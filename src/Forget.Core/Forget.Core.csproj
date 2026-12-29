@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>Forget.Core</PackageId>
-    <Description>Core engine of Forget: filtering, entity/column caching and per-dialect SQL building on top of Dapper. Pulled in automatically by a provider package (Forget.MySql, Forget.Oracle, Forget.PostgreSql, or Forget.SqlServer), so you normally don't install this package directly.</Description>
+    <Description>Core engine of Forget: filtering, entity/column caching and per-dialect SQL building on top of Dapper. Pulled in automatically by a provider package (Forget.MySql, Forget.Oracle, Forget.PostgreSql, Forget.Sqlite, or Forget.SqlServer), so you normally don't install this package directly.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,6 +21,9 @@
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
       <_Parameter1>Forget.PostgreSql</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>Forget.Sqlite</_Parameter1>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
       <_Parameter1>Forget.SqlServer</_Parameter1>

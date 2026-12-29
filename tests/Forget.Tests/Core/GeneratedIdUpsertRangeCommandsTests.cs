@@ -3,8 +3,10 @@ using Forget.Core.Models;
 using Forget.MySql.Extensions;
 using Forget.Oracle.Extensions;
 using Forget.PostgreSql.Extensions;
+using Forget.Sqlite.Extensions;
 using Forget.SqlServer.Extensions;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using MySqlConnector;
 using Npgsql;
 using Oracle.ManagedDataAccess.Client;
@@ -23,6 +25,7 @@ namespace Forget.Tests.Core
         private static readonly MySqlConnection _mySql = new("Server=db1;Database=Sales;User ID=u;Password=p");
         private static readonly OracleConnection _oracle = new("User Id=SALES;Password=p;Data Source=db1:1521/XEPDB1");
         private static readonly NpgsqlConnection _postgreSql = new("Host=db1;Database=Sales;Username=u;Password=p");
+        private static readonly SqliteConnection _sqlite = new("Data Source=sales.db");
         private static readonly SqlConnection _sqlServer = new("Server=db1;Database=Sales;User Id=u;Password=p");
 
         [Table("Products", Schema = "shop")]
@@ -204,6 +207,60 @@ namespace Forget.Tests.Core
                     "UnitPrice" = EXCLUDED."UnitPrice"
                 RETURNING "Id";
                 """)), Lines(command.Sql));
+        }
+
+        [Fact]
+        public void Sqlite_UpsertsEachRowWithACommandOfItsOwn()
+        {
+            IReadOnlyList<DbCommandInfo> commands = _sqlite.UpsertRangeCommands(NewProducts(2), populateIds: true);
+
+            Assert.All(commands, x => Assert.Equal(Lines("""
+                INSERT INTO "shop"."Products" (
+                    "Code",
+                    "UnitPrice"
+                )
+                VALUES (
+                    @Sku,
+                    @Price
+                )
+                ON CONFLICT ("Code") DO UPDATE SET
+                    "UnitPrice" = EXCLUDED."UnitPrice"
+                RETURNING "Id" AS "Id";
+                """), Lines(x.Sql)));
+            Assert.Equal(["sku 0", "sku 1"], commands.Select(x => x.Parameters!.Get<string>("Sku")));
+        }
+
+        [Fact]
+        public void Sqlite_WithAnUpsertKeyTheDatabaseGenerates_UpdatesTheRowAndInsertsItIfThereIsNone()
+        {
+            Order order = new() { Number = 5 };
+            string sql = Lines("""
+                UPDATE "Order"
+                SET
+                    "Note" = @Note
+                WHERE
+                    "Number" IS @Number
+                RETURNING "Id" AS "Id";
+
+                INSERT INTO "Order" (
+                    "Note"
+                )
+                SELECT
+                    @Note
+                WHERE NOT EXISTS (
+                    SELECT
+                        1
+                    FROM
+                        "Order"
+                    WHERE
+                        "Number" IS @Number
+                )
+                RETURNING "Id" AS "Id";
+                """);
+
+            Assert.Equal(sql, Lines(_sqlite.UpsertCommand(order).Sql));
+            Assert.Equal(sql, Lines(Assert.Single(_sqlite.UpsertRangeCommands([order], populateIds: true)).Sql));
+            Assert.Equal(sql.Replace("\nRETURNING \"Id\" AS \"Id\"", string.Empty), Lines(Assert.Single(_sqlite.UpsertRangeCommands([order])).Sql));
         }
 
         [Fact]
@@ -390,6 +447,7 @@ namespace Forget.Tests.Core
             Assert.DoesNotContain("LAST_INSERT_ID", Assert.Single(_mySql.UpsertRangeCommands(products)).Sql);
             Assert.DoesNotContain("LAST_INSERT_ID", Assert.Single(_mySql.UpsertRangeCommands([new Order { Number = 5 }])).Sql);
             Assert.DoesNotContain("RETURNING", Assert.Single(postgreSql.UpsertRangeCommands(products)).Sql);
+            Assert.All(_sqlite.UpsertRangeCommands(products), x => Assert.DoesNotContain("RETURNING", x.Sql));
             Assert.DoesNotContain("OUTPUT", Assert.Single(_sqlServer.UpsertRangeCommands(products)).Sql);
         }
 
@@ -400,6 +458,7 @@ namespace Forget.Tests.Core
                 () => _mySql.UpsertRangeCommands([new NotGenerated()], populateIds: true),
                 () => _oracle.UpsertRangeCommands([new NotGenerated()], populateIds: true),
                 () => _postgreSql.UpsertRangeCommands([new NotGenerated()], populateIds: true),
+                () => _sqlite.UpsertRangeCommands([new NotGenerated()], populateIds: true),
                 () => _sqlServer.UpsertRangeCommands([new NotGenerated()], populateIds: true),
                 () => _sqlServer.UpsertRangeCommands(Array.Empty<NotGenerated>(), populateIds: true)
             ], x => Assert.Contains("must be marked with [DatabaseGenerated] and have a setter", Assert.Throws<InvalidOperationException>(x).Message));
@@ -411,6 +470,7 @@ namespace Forget.Tests.Core
             Assert.Contains("this database can't return", Assert.Throws<InvalidOperationException>(() => _mySql.UpsertRangeCommands([new Document()], populateIds: true)).Message);
             Assert.Contains("this database can't return", Assert.Throws<InvalidOperationException>(() => _oracle.UpsertRangeCommands([new Document()], populateIds: true)).Message);
             Assert.Single(_postgreSql.UpsertRangeCommands([new Document()], populateIds: true));
+            Assert.Single(_sqlite.UpsertRangeCommands([new Document()], populateIds: true));
             Assert.Single(_sqlServer.UpsertRangeCommands([new Document()], populateIds: true));
         }
     }

@@ -198,7 +198,11 @@ namespace Forget.Core.Abstractions.Strategies
 
         public virtual async Task<int> UpdateRangeImplAsync<TEntity>(DbConnection connection, bool sync, IEnumerable<TEntity> entities, int batchSize, int chunkSize, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
-            IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.UpdateRangeCommands(connection, entities, batchSize, chunkSize);
+            ArgumentNullException.ThrowIfNull(entities);
+
+            TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
+            IEnumerable<DbCommandInfo> commands = GetRangeCommands(entityArray, batchSize, x => dbCommandStrategy.UpdateRangeCommands(connection, x, batchSize, chunkSize));
+
             return await ExecuteRangeImplAsync(connection, sync, commands, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
@@ -207,7 +211,7 @@ namespace Forget.Core.Abstractions.Strategies
             ArgumentNullException.ThrowIfNull(entities);
 
             TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
-            IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.InsertRangeCommands(connection, entityArray, populateIds, batchSize, chunkSize);
+            IEnumerable<DbCommandInfo> commands = GetRangeCommands(entityArray, batchSize, x => dbCommandStrategy.InsertRangeCommands(connection, x, populateIds, batchSize, chunkSize));
 
             if (populateIds)
                 return await ExecuteGeneratedIdRangeImplAsync(connection, sync, commands, entityArray, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
@@ -238,7 +242,7 @@ namespace Forget.Core.Abstractions.Strategies
             ArgumentNullException.ThrowIfNull(entities);
 
             TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
-            IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.UpsertRangeCommands(connection, entityArray, populateIds, batchSize, chunkSize);
+            IEnumerable<DbCommandInfo> commands = GetRangeCommands(entityArray, batchSize, x => dbCommandStrategy.UpsertRangeCommands(connection, x, populateIds, batchSize, chunkSize));
 
             if (populateIds)
                 return await ExecuteGeneratedIdRangeImplAsync(connection, sync, commands, entityArray, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);

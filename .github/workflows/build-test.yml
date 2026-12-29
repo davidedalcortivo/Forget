@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provider: [Core, MySql, Oracle, PostgreSql, SqlServer]
+        provider: [Core, MySql, Oracle, PostgreSql, Sqlite, SqlServer]
     steps:
       - uses: actions/checkout@v7
 
@@ -62,7 +62,7 @@ jobs:
     needs: build
     # Only on pushes to main (never on PRs - fork PRs have no write access anyway, and this shouldn't run on
     # every PR push regardless). Runs the full, unfiltered suite once - coverage on Forget.Core comes
-    # from the whole test suite (unit + all 4 providers' real integration tests), not just Core's own
+    # from the whole test suite (unit + all 5 providers' real integration tests), not just Core's own
     # namespace, since provider integration tests exercise plenty of Core code too.
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
