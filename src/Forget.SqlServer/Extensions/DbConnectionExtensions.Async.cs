@@ -995,7 +995,7 @@ namespace Forget.SqlServer.Extensions
         /// the <c>UPDATE</c> portion updates the same set of properties, except the identifier and
         /// any property marked <see cref="UpsertKeyAttribute"/>.
         /// <para>
-        /// This executes two separate statements rather than a single atomic one: an <c>UPDATE</c> that matches an
+        /// This executes two statements in the same transaction: an <c>UPDATE</c> that matches an
         /// existing row using the properties marked with
         /// <see cref="UpsertKeyAttribute"/> (or the entity's identifier, if none are
         /// marked), treating two <see langword="null"/> values in a key property as equal, followed by an
@@ -1410,7 +1410,7 @@ namespace Forget.SqlServer.Extensions
         /// the <c>UPDATE</c> portion updates the same set of properties, except the identifier and
         /// any property marked <see cref="UpsertKeyAttribute"/>.
         /// <para>
-        /// Each round trip executes two separate statements rather than a single atomic one: an <c>UPDATE ... FROM</c>
+        /// Each round trip executes two statements in the same transaction: an <c>UPDATE ... FROM</c>
         /// that joins the target table to a <c>VALUES</c>-derived source table, matching rows using the properties marked with
         /// <see cref="UpsertKeyAttribute"/> (or the entity's identifier, if none are
         /// marked), treating two <see langword="null"/> values in a key property as equal, followed by an
@@ -1438,10 +1438,7 @@ namespace Forget.SqlServer.Extensions
         /// ones.
         /// </para>
         /// <para>
-        /// When several connections upsert overlapping keys at the same moment, the database can choose one of them as the
-        /// victim of a deadlock (error 1205) and roll its transaction back. Forget does not retry. If your workload can do
-        /// this, handle that error and call again. No key ends up with two rows. When this method owns the transaction, a
-        /// failed call applies none of its rows.
+        /// When several connections upsert the same keys at the same moment, no key ends up with two rows.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">

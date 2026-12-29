@@ -892,16 +892,15 @@ namespace Forget.Oracle.Extensions
         /// themselves; otherwise, a new row is inserted using every property that is not database-generated.
         /// </para>
         /// <para>
-        /// A <c>MERGE</c> is not atomic against a concurrent insert of the same key: when two sessions upsert a key
-        /// that does not exist yet at the same moment, both decide it is not matched, and the second insert fails with
-        /// <c>ORA-00001</c> (unique constraint violated). Forget does not retry. If your workload can do this, handle that
-        /// error and call again: by then the row exists, and it is updated.
+        /// The columns to match on should be covered by a <c>UNIQUE</c> or primary key constraint in the database, as for
+        /// any upsert: when two sessions insert the same new key at the same moment, the constraint lets only one of them do
+        /// it, and the other gets <c>ORA-00001</c>.
         /// </para>
         /// <para>
         /// When the identifier property is marked as database-generated and has a setter, the identifier of the row that was
         /// inserted or updated is read back and set on <paramref name="entity"/>, with the same limits as <c>Insert</c>. In that case
         /// this executes a PL/SQL block instead of a <c>MERGE</c>: an <c>UPDATE</c> that matches the row in the same way, followed by an
-        /// <c>INSERT</c> that runs only if no row was updated. What is said here about concurrent inserts applies to both.
+        /// <c>INSERT</c> that runs only if no row was updated.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
@@ -1315,11 +1314,9 @@ namespace Forget.Oracle.Extensions
         /// ones.
         /// </para>
         /// <para>
-        /// Neither statement is atomic against a concurrent insert of the same key. When two sessions upsert a key
-        /// that does not exist yet, both find no row to update, and the second insert fails with <c>ORA-00001</c>
-        /// (unique constraint violated), reported as described above. Overlapping keys can also make a session the victim of a deadlock
-        /// (<c>ORA-00060</c>). Forget does not retry: handle these errors and call again, and the other session's rows
-        /// are updated. When this method owns the transaction, a failed call applies none of its rows.
+        /// The columns to match on should be covered by a <c>UNIQUE</c> or primary key constraint in the database, as for
+        /// any upsert: when two sessions insert the same new key at the same moment, the constraint lets only one of them do
+        /// it, and the other gets <c>ORA-00001</c>, reported as described above.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
