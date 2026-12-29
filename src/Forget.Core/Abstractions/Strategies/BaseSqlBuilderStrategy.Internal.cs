@@ -15,6 +15,22 @@ namespace Forget.Core.Abstractions.Strategies
             return SqlDialectStrategy.RenderIdentifier(EntityInfoCache<TEntity>.ColumnNamesByPropertyName[EntityInfoCache<TEntity>.IdProperty.Name]);
         }
 
+        protected virtual SqlTemplate BuildUpdateSql<TEntity>() where TEntity : class
+        {
+            string tableName = EntityInfoCache<TEntity>.TableName;
+            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
+
+            StringBuilder sqlBuffer = new();
+
+            sqlBuffer.Append("UPDATE ");
+            sqlBuffer.AppendLine(SqlDialectStrategy.RenderTable(schemaName, tableName));
+            sqlBuffer.AppendLine("SET");
+            sqlBuffer.Append(SqlDialectStrategy.Placeholder);
+            sqlBuffer.Append(SqlDialectStrategy.Terminator);
+
+            return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
+        }
+
         protected virtual SqlTemplate BuildInsertSql<TEntity>(string preamble, string output, string epilogue) where TEntity : class
         {
             string tableName = EntityInfoCache<TEntity>.TableName;
@@ -38,6 +54,47 @@ namespace Forget.Core.Abstractions.Strategies
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
 
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
+        }
+
+        protected virtual string BuildUpsertKeyClause<TEntity>(string indentation) where TEntity : class
+        {
+            ImmutableArray<PropertyInfo> upsertKeyProperties = EntityInfoCache<TEntity>.UpsertKeyProperties;
+            ImmutableArray<PropertyInfo> generatedUpsertKeyProperties = EntityInfoCache<TEntity>.GeneratedUpsertKeyProperties;
+            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
+
+            string sourceTable = SqlDialectStrategy.RenderIdentifier("source");
+            string targetTable = SqlDialectStrategy.RenderIdentifier("target");
+
+            StringBuilder sqlBuffer = new();
+
+            for (int i = 0; i < upsertKeyProperties.Length; i++)
+            {
+                string column = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[upsertKeyProperties[i].Name]);
+
+                if (!generatedUpsertKeyProperties.Contains(upsertKeyProperties[i]))
+                {
+                    sqlBuffer.AppendNullSafeEquals($"{targetTable}.{column}", $"{sourceTable}.{column}", i, indentation);
+                    continue;
+                }
+
+                if (i > 0)
+                {
+                    sqlBuffer.AppendLine();
+                    sqlBuffer.Append(indentation);
+                    sqlBuffer.AppendLine("AND");
+                }
+
+                sqlBuffer.Append(indentation);
+                sqlBuffer.Append(targetTable);
+                sqlBuffer.Append('.');
+                sqlBuffer.Append(column);
+                sqlBuffer.Append(" = ");
+                sqlBuffer.Append(sourceTable);
+                sqlBuffer.Append('.');
+                sqlBuffer.Append(column);
+            }
+
+            return sqlBuffer.ToString();
         }
 
         protected virtual SqlTemplate BuildUpdateInsertSql<TEntity>(string preamble, string assignment, string output, string epilogue) where TEntity : class

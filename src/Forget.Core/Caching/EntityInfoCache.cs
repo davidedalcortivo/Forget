@@ -21,9 +21,9 @@ namespace Forget.Core.Caching
         public static ImmutableArray<PropertyInfo> UpsertProperties { get; }
         public static ImmutableArray<PropertyInfo> UpsertKeyProperties { get; }
         public static ImmutableArray<PropertyInfo> GeneratedUpsertKeyProperties { get; }
+        public static ImmutableArray<PropertyInfo> UpdateInsertProperties { get; }
         public static ImmutableDictionary<string, string> ColumnNamesByPropertyName { get; }
         public static ImmutableDictionary<string, PropertyInfo> PropertiesByPropertyName { get; }
-        public static ImmutableDictionary<string, PropertyInfo> PropertiesByColumnName { get; }
         public static ImmutableDictionary<string, Func<TEntity, object?>> PropertyGettersByPropertyName { get; }
         public static ImmutableDictionary<string, PropertyInfo> UpdatePropertiesByPropertyName { get; }
 
@@ -96,10 +96,10 @@ namespace Forget.Core.Caching
                 UpsertKeyProperties = [IdProperty];
 
             GeneratedUpsertKeyProperties = [.. UpsertKeyProperties.Where(x => x.GetCustomAttribute<DatabaseGeneratedAttribute>()?.DatabaseGeneratedOption == DatabaseGeneratedOption.Identity)];
+            UpdateInsertProperties = [.. InsertProperties.Union(UpsertKeyProperties)];
 
             ImmutableDictionary<string, string>.Builder columnNamesByPropertyNameBuilder = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.OrdinalIgnoreCase);
             ImmutableDictionary<string, PropertyInfo>.Builder propertiesByPropertyNameBuilder = ImmutableDictionary.CreateBuilder<string, PropertyInfo>(StringComparer.OrdinalIgnoreCase);
-            ImmutableDictionary<string, PropertyInfo>.Builder propertiesByColumnNameBuilder = ImmutableDictionary.CreateBuilder<string, PropertyInfo>(StringComparer.OrdinalIgnoreCase);
             ImmutableDictionary<string, Func<TEntity, object?>>.Builder propertyGettersByPropertyNameBuilder = ImmutableDictionary.CreateBuilder<string, Func<TEntity, object?>>(StringComparer.OrdinalIgnoreCase);
 
             foreach (PropertyInfo property in Properties)
@@ -110,7 +110,6 @@ namespace Forget.Core.Caching
 
                 columnNamesByPropertyNameBuilder[property.Name] = columnName;
                 propertiesByPropertyNameBuilder[property.Name] = property;
-                propertiesByColumnNameBuilder[columnName] = property;
 
                 MethodInfo? getMethod = property.GetMethod;
 
@@ -120,7 +119,6 @@ namespace Forget.Core.Caching
 
             ColumnNamesByPropertyName = columnNamesByPropertyNameBuilder.ToImmutable();
             PropertiesByPropertyName = propertiesByPropertyNameBuilder.ToImmutable();
-            PropertiesByColumnName = propertiesByColumnNameBuilder.ToImmutable();
             PropertyGettersByPropertyName = propertyGettersByPropertyNameBuilder.ToImmutable();
             UpdatePropertiesByPropertyName = UpdateProperties.ToImmutableDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
         }

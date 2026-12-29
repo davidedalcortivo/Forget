@@ -3,9 +3,8 @@ namespace Forget.Tests.PostgreSql
     /// <summary>
     /// Locks the exact SQL text produced by PostgreSql's <c>SqlBuilderStrategy</c>: <c>LIMIT</c> pagination,
     /// <c>= ANY(...)</c> instead of <c>IN</c> for range filters, <c>ON CONFLICT (...) DO UPDATE SET</c> with the
-    /// <c>EXCLUDED</c> pseudo-table for upsert, the <c>(row).column</c> composite-type unpacking
-    /// <c>UpdateRangeSqlBuilder</c> uses to destructure a <c>VALUES</c> row, and the <c>::text</c> cast operator for
-    /// <c>Avg</c> instead of a <c>CAST</c> function call.
+    /// <c>EXCLUDED</c> pseudo-table for upsert, the source the multi-row writes read their rows from (an <c>unnest</c> or
+    /// a list of <c>VALUES</c>), and the <c>::text</c> cast operator for <c>Avg</c> instead of a <c>CAST</c> function call.
     /// <para>
     /// Placeholder positions are filled with distinct marker tokens rather than realistic SQL fragments: these
     /// tests lock where a builder places its placeholders and what literal text surrounds them, not what a real
@@ -22,22 +21,48 @@ namespace Forget.Tests.PostgreSql
         }
 
         [Fact]
-        public void GetColumns_QueriesPgCatalogForLiveColumnMetadata()
+        public void GetColumns_ReadsTheTypeOfEachColumnBehindItsDomain()
         {
             string sql = _strategy.GetColumnsSqlBuilder<Widget>().Render("<<SCHEMA>>", "<<TABLE>>");
 
             Assert.Equal(Golden(
+                "WITH RECURSIVE \"columns\" AS (",
+                "    SELECT",
+                "        \"a\".\"attname\",",
+                "        \"a\".\"atttypid\",",
+                "        \"a\".\"atttypmod\"",
+                "    FROM",
+                "        \"pg_attribute\" AS \"a\"",
+                "    WHERE",
+                "        \"a\".\"attrelid\" = to_regclass(COALESCE(quote_ident(<<SCHEMA>>) || '.', '') || quote_ident(<<TABLE>>))",
+                "        AND \"a\".\"attnum\" > 0",
+                "        AND NOT \"a\".\"attisdropped\"",
+                "    UNION ALL",
+                "    SELECT",
+                "        \"c\".\"attname\",",
+                "        \"t\".\"typbasetype\",",
+                "        \"t\".\"typtypmod\"",
+                "    FROM",
+                "        \"columns\" AS \"c\"",
+                "    INNER JOIN",
+                "        \"pg_type\" AS \"t\"",
+                "    ON",
+                "        \"t\".\"oid\" = \"c\".\"atttypid\"",
+                "    WHERE",
+                "        \"t\".\"typtype\" = 'd'",
+                ")",
                 "SELECT",
-                "    \"a\".\"attname\" AS \"Name\",",
-                "    \"a\".\"attnum\" AS \"OrdinalPosition\"",
+                "    \"c\".\"attname\" AS \"Name\",",
+                "    format_type(\"t\".\"oid\", CASE WHEN \"t\".\"typcategory\" IN ('A', 'S', 'V') THEN -1 ELSE \"c\".\"atttypmod\" END) AS \"DataType\",",
+                "    \"t\".\"typcategory\" NOT IN ('A', 'C') AS \"IsScalar\"",
                 "FROM",
-                "    \"pg_attribute\" AS \"a\"",
+                "    \"columns\" AS \"c\"",
+                "INNER JOIN",
+                "    \"pg_type\" AS \"t\"",
+                "ON",
+                "    \"t\".\"oid\" = \"c\".\"atttypid\"",
                 "WHERE",
-                "    \"a\".\"attrelid\" = to_regclass(COALESCE(quote_ident(<<SCHEMA>>) || '.', '') || quote_ident(<<TABLE>>))",
-                "    AND \"a\".\"attnum\" > 0",
-                "    AND NOT \"a\".\"attisdropped\"",
-                "ORDER BY",
-                "    \"a\".\"attnum\";"), sql);
+                "    \"t\".\"typtype\" <> 'd';"), sql);
         }
 
         [Fact]
@@ -196,14 +221,15 @@ namespace Forget.Tests.PostgreSql
         [Fact]
         public void UpsertRange_OnAGeneratedKeyWithoutAValue_IsTheNativeStatement()
         {
-            string sql = _strategy.UpsertRangeSqlBuilder<GeneratedIntRow>().Render("<<ROWS>>");
+            string sql = _strategy.UpsertRangeSqlBuilder<GeneratedIntRow>().Render("<<SOURCE>>");
 
             Assert.Equal(Golden(
                 "INSERT INTO \"dbo\".\"GeneratedInt\" (",
                 "    \"Name\"",
                 ")",
-                "VALUES",
-                "<<ROWS>>",
+                "SELECT",
+                "    *",
+                "FROM <<SOURCE>> AS \"source\"",
                 "ON CONFLICT (\"Id\") DO UPDATE SET",
                 "    \"Name\" = EXCLUDED.\"Name\";"), sql);
         }
@@ -238,29 +264,31 @@ namespace Forget.Tests.PostgreSql
         }
 
         [Fact]
-        public void UpdateInsertRange_UpdatesThenInsertsIfTheRowDoesNotExist()
+        public void UpdateInsertRange_UpdatesThenInsertsTheRowsThatDoNotExist()
         {
-            string sql = _strategy.UpdateInsertRangeSqlBuilder<GeneratedIntRow>().Render("<<SET>>", "<<KEY>>", "<<VALUES>>", "<<KEY>>", "<<SET>>");
+            string sql = _strategy.UpdateInsertRangeSqlBuilder<GeneratedIntRow>().Render("<<SOURCE>>", "<<SOURCE>>");
 
             Assert.Equal(Golden(
-                "UPDATE \"dbo\".\"GeneratedInt\"",
+                "UPDATE \"dbo\".\"GeneratedInt\" AS \"target\"",
                 "SET",
-                "<<SET>>",
+                "    \"Name\" = \"source\".\"Name\"",
+                "FROM <<SOURCE>> AS \"source\" (\"Name\", \"Id\")",
                 "WHERE",
-                "<<KEY>>;",
+                "    \"target\".\"Id\" = \"source\".\"Id\";",
                 "",
                 "INSERT INTO \"dbo\".\"GeneratedInt\" (",
                 "    \"Name\"",
                 ")",
                 "SELECT",
-                "<<VALUES>>",
+                "    \"source\".\"Name\"",
+                "FROM <<SOURCE>> AS \"source\" (\"Name\", \"Id\")",
                 "WHERE NOT EXISTS (",
                 "    SELECT",
                 "        1",
                 "    FROM",
-                "        \"dbo\".\"GeneratedInt\"",
+                "        \"dbo\".\"GeneratedInt\" AS \"target\"",
                 "    WHERE",
-                "<<KEY>>",
+                "        \"target\".\"Id\" = \"source\".\"Id\"",
                 ");"), sql);
         }
 
@@ -284,9 +312,9 @@ namespace Forget.Tests.PostgreSql
         }
 
         [Fact]
-        public void UpdateRange_UnpacksRowCompositeType()
+        public void UpdateRange_JoinsTheTableWithTheSource()
         {
-            string sql = _strategy.UpdateRangeSqlBuilder<Widget>().Render("<<ROWS>>");
+            string sql = _strategy.UpdateRangeSqlBuilder<Widget>().Render("<<SOURCE>>");
 
             Assert.Equal(Golden(
                 "UPDATE \"dbo\".\"Widget\" AS \"target\"",
@@ -296,27 +324,15 @@ namespace Forget.Tests.PostgreSql
                 "    \"Quantity\" = \"source\".\"Quantity\",",
                 "    \"IsActive\" = \"source\".\"IsActive\",",
                 "    \"Price\" = \"source\".\"Price\"",
-                "FROM (",
-                "    SELECT",
-                "        (\"data\".\"row\").\"Id\",",
-                "        (\"data\".\"row\").\"Name\",",
-                "        (\"data\".\"row\").\"Nickname\",",
-                "        (\"data\".\"row\").\"Quantity\",",
-                "        (\"data\".\"row\").\"IsActive\",",
-                "        (\"data\".\"row\").\"Price\"",
-                "    FROM (",
-                "        VALUES",
-                "<<ROWS>>",
-                "    ) AS \"data\" (\"row\")",
-                ") AS \"source\"",
+                "FROM <<SOURCE>> AS \"source\" (\"Id\", \"Name\", \"Nickname\", \"Quantity\", \"IsActive\", \"Price\")",
                 "WHERE",
                 "    \"target\".\"Id\" = \"source\".\"Id\";"), sql);
         }
 
         [Fact]
-        public void InsertRange_ListsColumnsThenMultipleValuesRows()
+        public void InsertRange_InsertsTheRowsOfTheSource()
         {
-            string sql = _strategy.InsertRangeSqlBuilder<Widget>().Render("<<ROWS>>");
+            string sql = _strategy.InsertRangeSqlBuilder<Widget>().Render("<<SOURCE>>");
 
             Assert.Equal(Golden(
                 "INSERT INTO \"dbo\".\"Widget\" (",
@@ -327,8 +343,9 @@ namespace Forget.Tests.PostgreSql
                 "    \"IsActive\",",
                 "    \"Price\"",
                 ")",
-                "VALUES",
-                "<<ROWS>>;"), sql);
+                "SELECT",
+                "    *",
+                "FROM <<SOURCE>> AS \"source\";"), sql);
         }
 
         [Fact]
@@ -345,7 +362,7 @@ namespace Forget.Tests.PostgreSql
         [Fact]
         public void UpsertRange_UsesOnConflictDoUpdateWithExcluded()
         {
-            string sql = _strategy.UpsertRangeSqlBuilder<Widget>().Render("<<ROWS>>");
+            string sql = _strategy.UpsertRangeSqlBuilder<Widget>().Render("<<SOURCE>>");
 
             Assert.Equal(Golden(
                 "INSERT INTO \"dbo\".\"Widget\" (",
@@ -356,8 +373,9 @@ namespace Forget.Tests.PostgreSql
                 "    \"IsActive\",",
                 "    \"Price\"",
                 ")",
-                "VALUES",
-                "<<ROWS>>",
+                "SELECT",
+                "    *",
+                "FROM <<SOURCE>> AS \"source\"",
                 "ON CONFLICT (\"Id\") DO UPDATE SET",
                 "    \"Name\" = EXCLUDED.\"Name\",",
                 "    \"Nickname\" = EXCLUDED.\"Nickname\",",

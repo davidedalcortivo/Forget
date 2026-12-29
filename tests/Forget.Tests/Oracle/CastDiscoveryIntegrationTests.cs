@@ -6,11 +6,11 @@ using Forget.Oracle.Extensions;
 namespace Forget.Tests.Oracle
 {
     /// <summary>
-    /// Oracle has no multi-row <c>VALUES (...), (...)</c> before 23ai, so Forget builds <c>SELECT ... FROM DUAL UNION ALL
-    /// ...</c> and wraps each bound value in a <c>CAST</c> discovered from the data dictionary (otherwise a first row
-    /// full of nulls gives <c>ORA-01790</c>). These tests run that discovery against a real schema and check that the
-    /// cast it picks does not change the value on its way into the column, in particular for <c>NUMBER</c> columns
-    /// without a precision, whose <c>DATA_LENGTH</c> (22, the storage size) once got mistaken for a precision.
+    /// <c>UpdateRange</c> and <c>UpsertRange</c> wrap each bound value in a conversion to the type of its column, read from
+    /// the data dictionary, so that a key is compared as the column stores it and a null has the column's type. These tests
+    /// run that discovery against a real schema and check that the conversion it picks does not change the value on its way
+    /// into the column, in particular for <c>NUMBER</c> columns without a precision, whose <c>DATA_LENGTH</c> (22, the
+    /// storage size) once got mistaken for a precision.
     /// </summary>
     [Collection(OracleCollection.Name)]
     public class CastDiscoveryIntegrationTests
@@ -67,25 +67,21 @@ namespace Forget.Tests.Oracle
         }
 
         [Fact]
-        public void LoadDbCache_DiscoversACastThatKeepsTheColumnsOwnShape()
+        public void LoadDbCache_ReadsTheTypeOfEachColumnAsItWasDeclared()
         {
             string connectionId = Forget.Oracle.Strategies.SqlDialectStrategy.Instance.GetConnectionId(_fixture.Connection);
             IDictionary<string, DbColumnInfo> columns = DbColumnInfoCache<CastRow>.GetDictValue(connectionId);
 
             // A precision or scale that the column does not declare must never be invented.
-            Assert.Equal("CAST({} AS NUMBER)", columns["Plain"].CastExpression);
-            Assert.Equal("CAST({} AS NUMBER(38,2))", columns["Scaled"].CastExpression);
-            Assert.Equal("CAST({} AS NUMBER(18,4))", columns["Exact"].CastExpression);
+            Assert.Equal("NUMBER", columns["Plain"].DataType);
+            Assert.Equal("NUMBER(38,2)", columns["Scaled"].DataType);
+            Assert.Equal("NUMBER(18,4)", columns["Exact"].DataType);
 
-            // A length is the column's own only for character and binary types.
-            Assert.Equal("CAST({} AS VARCHAR2(50))", columns["Label"].CastExpression);
-            Assert.Equal("CAST({} AS RAW(16))", columns["Token"].CastExpression);
-
-            // A fixed-width character type is padded to the cast's length, so that length has to be the column's own
-            // in the column's own unit: DATA_LENGTH counts bytes, which for CHAR(5 CHAR) is 20 and for NCHAR(5) is 10.
-            Assert.Equal("CAST({} AS CHAR(5 BYTE))", columns["Code"].CastExpression);
-            Assert.Equal("CAST({} AS CHAR(5 CHAR))", columns["CharSemantic"].CastExpression);
-            Assert.Equal("CAST({} AS NCHAR(5))", columns["National"].CastExpression);
+            // A fixed-width character type is padded to the length of the conversion, so that length has to be the
+            // column's own in the column's own unit: DATA_LENGTH counts bytes, 20 for CHAR(5 CHAR) and 10 for NCHAR(5).
+            Assert.Equal("CHAR(5 BYTE)", columns["Code"].DataType);
+            Assert.Equal("CHAR(5 CHAR)", columns["CharSemantic"].DataType);
+            Assert.Equal("NCHAR(5)", columns["National"].DataType);
         }
 
         [Fact]
@@ -132,8 +128,7 @@ namespace Forget.Tests.Oracle
         [Fact]
         public async Task InsertRangeAsync_RoundTripsEveryColumnKindEvenWhenTheFirstRowIsAllNull()
         {
-            // The first row carries nothing but its key: without a cast on each column Oracle cannot infer the type
-            // of the UNION ALL branches from it (ORA-01790).
+            // The first row carries nothing but its key, so the type of each array has to come from the other rows.
             CastRow empty = new() { Id = 130 };
             CastRow first = Full(131, 12.75m, 1.25m);
             CastRow second = Full(132, 0.5m, 9.4m);

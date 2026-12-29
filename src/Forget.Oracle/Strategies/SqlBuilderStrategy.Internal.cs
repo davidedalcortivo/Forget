@@ -11,6 +11,11 @@ namespace Forget.Oracle.Strategies
 {
     internal sealed partial class SqlBuilderStrategy : BaseSqlBuilderStrategy<SqlDialectStrategy>
     {
+        private string BuildReturningSql<TEntity>() where TEntity : class
+        {
+            return SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.None ? string.Empty : $"{Environment.NewLine}RETURNING {RenderIdColumn<TEntity>()} INTO {SqlDialectStrategy.RenderParameter(SqlTranslationContext.GeneratedIdParameterName)}";
+        }
+
         private void AppendGeneratedIdUpsert<TEntity>(StringBuilder sqlBuffer, string idParameter, string rows) where TEntity : class
         {
             string tableName = EntityInfoCache<TEntity>.TableName;
@@ -61,11 +66,12 @@ namespace Forget.Oracle.Strategies
             sqlBuffer.AppendLine("    END IF;");
         }
 
-        private SqlTemplate BuildUpsertSql<TEntity>(bool isRange, bool updateOnly) where TEntity : class
+        private SqlTemplate BuildUpsertSql<TEntity>() where TEntity : class
         {
             string tableName = EntityInfoCache<TEntity>.TableName;
             string? schemaName = EntityInfoCache<TEntity>.SchemaName;
-            ImmutableArray<PropertyInfo> properties = updateOnly ? EntityInfoCache<TEntity>.UpdateProperties : EntityInfoCache<TEntity>.UpsertProperties;
+            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
+            ImmutableArray<PropertyInfo> upsertProperties = EntityInfoCache<TEntity>.UpsertProperties;
             ImmutableArray<PropertyInfo> upsertKeyProperties = EntityInfoCache<TEntity>.UpsertKeyProperties;
             ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
 
@@ -79,69 +85,36 @@ namespace Forget.Oracle.Strategies
             sqlBuffer.Append(' ');
             sqlBuffer.AppendLine(targetTable);
             sqlBuffer.AppendLine("USING (");
-
-            if (isRange)
-            {
-                sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
-            }
-            else
-            {
-                sqlBuffer.AppendLine("    SELECT");
-                sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
-                sqlBuffer.AppendLine("    FROM");
-                sqlBuffer.AppendLine("        DUAL");
-            }
-
+            sqlBuffer.AppendLine("    SELECT");
+            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.AppendLine("    FROM");
+            sqlBuffer.AppendLine("        DUAL");
             sqlBuffer.Append(") ");
             sqlBuffer.AppendLine(sourceTable);
             sqlBuffer.AppendLine("ON (");
 
-            if (updateOnly)
+            for (int i = 0; i < upsertKeyProperties.Length; i++)
             {
-                PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
-                string idColumn = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idProperty.Name]);
+                string propertyColumn = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[upsertKeyProperties[i].Name]);
 
-                sqlBuffer.Append("    ");
-                sqlBuffer.Append(targetTable);
-                sqlBuffer.Append('.');
-                sqlBuffer.Append(idColumn);
-                sqlBuffer.Append(" = ");
-                sqlBuffer.Append(sourceTable);
-                sqlBuffer.Append('.');
-                sqlBuffer.Append(idColumn);
-            }
-            else
-            {
-                for (int i = 0; i < upsertKeyProperties.Length; i++)
-                {
-                    string propertyColumn = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[upsertKeyProperties[i].Name]);
-
-                    sqlBuffer.AppendNullSafeEquals($"{targetTable}.{propertyColumn}", $"{sourceTable}.{propertyColumn}", i, "    ");
-                }
+                sqlBuffer.AppendNullSafeEquals($"{targetTable}.{propertyColumn}", $"{sourceTable}.{propertyColumn}", i, "    ");
             }
 
             sqlBuffer.AppendLine();
             sqlBuffer.AppendLine(")");
             sqlBuffer.AppendLine("WHEN MATCHED THEN");
             sqlBuffer.Append("    UPDATE SET");
-            sqlBuffer.AppendSetColumns<TEntity>(SqlDialectStrategy, properties, sourceTable, targetTable, "        ");
-
-            if (!updateOnly)
-            {
-                ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-
-                sqlBuffer.AppendLine();
-                sqlBuffer.AppendLine("WHEN NOT MATCHED THEN");
-                sqlBuffer.Append("    INSERT (");
-                sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, null, "        ", false, false);
-                sqlBuffer.AppendLine();
-                sqlBuffer.AppendLine("    )");
-                sqlBuffer.Append("    VALUES (");
-                sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, sourceTable, "        ", false, false);
-                sqlBuffer.AppendLine();
-                sqlBuffer.Append("    )");
-            }
-
+            sqlBuffer.AppendSetColumns<TEntity>(SqlDialectStrategy, upsertProperties, sourceTable, targetTable, "        ");
+            sqlBuffer.AppendLine();
+            sqlBuffer.AppendLine("WHEN NOT MATCHED THEN");
+            sqlBuffer.Append("    INSERT (");
+            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, null, "        ", false, false);
+            sqlBuffer.AppendLine();
+            sqlBuffer.AppendLine("    )");
+            sqlBuffer.Append("    VALUES (");
+            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, sourceTable, "        ", false, false);
+            sqlBuffer.AppendLine();
+            sqlBuffer.Append("    )");
             sqlBuffer.Append(SqlDialectStrategy.Terminator);
 
             return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);

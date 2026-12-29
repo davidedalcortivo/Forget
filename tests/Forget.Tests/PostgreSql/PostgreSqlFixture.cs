@@ -131,6 +131,15 @@ namespace Forget.Tests.PostgreSql
                 CREATE TRIGGER skip_unchanged BEFORE UPDATE ON dbo."GeneratedUnchanged" FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();
                 CREATE TABLE dbo."GeneratedTypes" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Number" INTEGER, "Price" NUMERIC(10,2), "Moment" TIMESTAMP, "Flag" BOOLEAN, "Data" BYTEA, "Note" TEXT);
 
+                -- The multi-row writes: types whose texts have a length, types a text is converted to, and array columns.
+                CREATE DOMAIN dbo.short_text AS VARCHAR(5);
+                CREATE DOMAIN dbo.short_name AS dbo.short_text;
+                CREATE TYPE dbo.level AS ENUM ('low', 'high');
+                CREATE TABLE dbo."ArrayRow" ("Id" INTEGER PRIMARY KEY, "Code" VARCHAR(5) UNIQUE, "Fixed" CHAR(5), "Domain" dbo.short_name, "Body" TEXT, "Data" BYTEA, "Any" NUMERIC(10,2), "Moment" TIMESTAMPTZ, "Handled" TEXT, "Short" TEXT, "Document" JSONB, "Level" dbo.level, "Token" UUID);
+                CREATE TABLE dbo."ListRow" ("Id" INTEGER PRIMARY KEY, "Tags" TEXT[], "Numbers" INTEGER[], "Codes" VARCHAR(5)[]);
+                CREATE TABLE dbo."DecimalKeyRow" ("Code" NUMERIC(10,2) PRIMARY KEY, "Value" INTEGER NOT NULL);
+                CREATE TABLE dbo."GeneratedRegion" ("Id" INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Region" TEXT, "Name" TEXT, "Price" NUMERIC(10,2), UNIQUE ("Id", "Region"));
+
                 CREATE ROLE insert_only;
                 GRANT USAGE ON SCHEMA dbo TO insert_only;
                 GRANT INSERT ON dbo."GeneratedInt" TO insert_only;

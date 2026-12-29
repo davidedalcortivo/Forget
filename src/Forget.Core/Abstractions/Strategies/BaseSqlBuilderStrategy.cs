@@ -73,18 +73,7 @@ namespace Forget.Core.Abstractions.Strategies
 
         public virtual SqlTemplate UpdateSqlBuilder<TEntity>() where TEntity : class
         {
-            string tableName = EntityInfoCache<TEntity>.TableName;
-            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
-
-            StringBuilder sqlBuffer = new();
-
-            sqlBuffer.Append("UPDATE ");
-            sqlBuffer.AppendLine(SqlDialectStrategy.RenderTable(schemaName, tableName));
-            sqlBuffer.AppendLine("SET");
-            sqlBuffer.Append(SqlDialectStrategy.Placeholder);
-            sqlBuffer.Append(SqlDialectStrategy.Terminator);
-
-            return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
+            return BuildUpdateSql<TEntity>();
         }
 
         public virtual SqlTemplate InsertSqlBuilder<TEntity>() where TEntity : class

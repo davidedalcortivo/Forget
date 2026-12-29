@@ -3,6 +3,7 @@ using Forget.Core.Models;
 using Forget.Oracle.Extensions;
 using Forget.Oracle.Utilities;
 using Oracle.ManagedDataAccess.Client;
+using System.Data;
 
 
 namespace Forget.Tests.Oracle
@@ -10,8 +11,10 @@ namespace Forget.Tests.Oracle
     /// <summary>
     /// Oracle keeps a cursor for each distinct combination of bind types, and ODP.NET binds a null as text. A multi-row write
     /// with some nulls was therefore parsed again on almost every call, which took half a second for 500 rows. The nulls of a
-    /// column must have the type of its values. Separately, ODP.NET reads each <c>CLOB</c> and <c>BLOB</c> with a round trip
-    /// of its own, unless the command asks for them together with the row.
+    /// column must have the type of its values. The declared length of a text or of a <c>byte[]</c> counts too, and ODP.NET
+    /// takes it from the value, unless the parameter is an input/output one: then it is the size of the parameter, which
+    /// must be the same for the whole column. Separately, ODP.NET reads each <c>CLOB</c> and <c>BLOB</c> with a round trip of
+    /// its own, unless the command asks for them together with the row.
     /// </summary>
     [Collection(OracleCollection.Name)]
     public class ParameterTypesTests
@@ -51,7 +54,7 @@ namespace Forget.Tests.Oracle
             oracleCommand.CommandText = command.Sql;
             command.Parameters!.AddParameters(oracleCommand);
 
-            return [.. oracleCommand.Parameters.Cast<OracleParameter>().Select(x => $"{x.ParameterName} {x.OracleDbType}")];
+            return [.. oracleCommand.Parameters.Cast<OracleParameter>().Select(x => $"{x.ParameterName} {x.OracleDbType} {x.Direction} {x.Size}")];
         }
 
         private async Task AssertSavedAsync(CastRow[] rows)
@@ -155,6 +158,90 @@ namespace Forget.Tests.Oracle
             OracleCommandHelper.AlignParameters(command);
 
             Assert.Equal([firstType, secondType, OracleDbType.Varchar2], command.Parameters.Cast<OracleParameter>().Select(x => x.OracleDbType));
+        }
+
+        [Theory]
+        [InlineData(1, 32, 32)]
+        [InlineData(32, 32, 32)]
+        [InlineData(33, 500, 128)]
+        [InlineData(128, 500, 128)]
+        [InlineData(129, 500, 2000)]
+        [InlineData(500, 500, 2000)]
+        [InlineData(501, 1000, 2000)]
+        [InlineData(1000, 1000, 2000)]
+        [InlineData(1001, null, 2000)]
+        [InlineData(2000, null, 2000)]
+        [InlineData(2001, null, null)]
+        public void TheLongestValueOfAColumn_DecidesTheSizeOfAllItsParameters(int length, int? textSize, int? binarySize)
+        {
+            using OracleCommand command = new();
+
+            foreach ((string name, object value, object longest) in new (string, object, object)[] { ("Text", "a", new string('t', length)), ("Binary", new byte[1], new byte[length]) })
+            {
+                command.Parameters.Add(new OracleParameter { ParameterName = $"{name}_0", Value = value });
+                command.Parameters.Add(new OracleParameter { ParameterName = $"{name}_1", Value = DBNull.Value });
+                command.Parameters.Add(new OracleParameter { ParameterName = $"{name}_2", Value = longest });
+            }
+
+            OracleCommandHelper.AlignParameters(command);
+
+            foreach (OracleParameter parameter in command.Parameters)
+            {
+                int? size = parameter.ParameterName.StartsWith("Text", StringComparison.Ordinal) ? textSize : binarySize;
+
+                Assert.Equal(size ?? 0, parameter.Size);
+                Assert.Equal(size is null ? ParameterDirection.Input : ParameterDirection.InputOutput, parameter.Direction);
+            }
+        }
+
+        [Fact]
+        public void ASizeThatCutsTheValue_StaysAsItIs()
+        {
+            using OracleCommand command = new();
+            command.Parameters.Add(new OracleParameter { ParameterName = "Text_0", Value = "abcdef", Size = 3 });
+            command.Parameters.Add(new OracleParameter { ParameterName = "Text_1", Value = "a" });
+
+            OracleCommandHelper.AlignParameters(command);
+
+            Assert.Equal([3, 0], command.Parameters.Cast<OracleParameter>().Select(x => x.Size));
+            Assert.All(command.Parameters.Cast<OracleParameter>(), x => Assert.Equal(ParameterDirection.Input, x.Direction));
+        }
+
+        [Fact]
+        public async Task ValuesOfAnyLength_AreWrittenAsTheyAre()
+        {
+            string[] letters = ["a", "è", "€", "😀", "a "];
+            int[] lengths = [1, 2, 16, 31, 32, 33, 50, 128, 129, 499, 500, 501, 999, 1000, 1001, 2000, 2001, 4001];
+
+            foreach (int longest in lengths)
+            {
+                CastRow[] rows = [.. lengths.Where(x => x <= longest).SelectMany(x => letters.Select(y => (x, y))).Select((x, i) => new CastRow
+                {
+                    Id = 7_600 + i,
+                    Body = i % 7 == 3 ? null : string.Concat(Enumerable.Repeat(x.y, x.x))[..x.x].TrimEnd('\uD83D'),
+                    Label = i % 5 == 4 || x.x > 50 ? null : new string('l', x.x - 1) + ' ',
+                    Unicode = x.x > 10 ? null : string.Concat(Enumerable.Repeat(x.y, x.x)),
+                    Payload = i % 6 == 2 ? null : [.. Enumerable.Range(0, x.x).Select(y => (byte)(y * 7))]
+                })];
+
+                Assert.Equal(rows.Length, await _fixture.Connection.InsertRangeAsync(rows, cancellationToken: Ct));
+                await AssertSavedAsync(rows);
+
+                Array.Reverse(rows);
+                (string? Body, string? Label, byte[]? Payload)[] values = [.. rows.Select(x => (x.Body, x.Label, x.Payload))];
+
+                for (int i = 0; i < rows.Length; i++)
+                    (rows[i].Body, rows[i].Label, rows[i].Payload) = values[^(i + 1)];
+
+                Assert.Equal(rows.Length, await _fixture.Connection.UpdateRangeAsync(rows, cancellationToken: Ct));
+                await AssertSavedAsync(rows);
+
+                Assert.Equal(rows.Length, await _fixture.Connection.DeleteRangeAsync<CastRow, int>(rows.Select(x => x.Id), cancellationToken: Ct));
+                Assert.Equal(rows.Length, await _fixture.Connection.UpsertRangeAsync(rows, cancellationToken: Ct));
+                await AssertSavedAsync(rows);
+
+                Assert.Equal(rows.Length, await _fixture.Connection.DeleteRangeAsync<CastRow, int>(rows.Select(x => x.Id), cancellationToken: Ct));
+            }
         }
 
         [Fact]

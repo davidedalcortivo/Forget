@@ -6,10 +6,8 @@ namespace Forget.Tests.Oracle
     /// <summary>
     /// Runs the public CRUD/filter/upsert/range API against a real, disposable Oracle container. Unlike
     /// <see cref="SqlBuilderStrategyTests"/> and <see cref="InsertRangeCommandsTests"/> (which lock the SQL text
-    /// Forge generates, with hand-seeded column-cast metadata), these tests prove that text actually executes
-    /// correctly against a live engine, including the column-cast PL/SQL block discovering real cast expressions
-    /// from <c>ALL_TAB_COLUMNS</c> and those expressions actually avoiding <c>ORA-01790</c> on the real
-    /// <c>UNION ALL</c>/<c>DUAL</c> multi-row insert.
+    /// Forget generates, with hand-seeded column types), these tests prove that text actually executes correctly
+    /// against a live engine, with the types read from <c>ALL_TAB_COLUMNS</c>.
     /// <para>
     /// <c>IsActive</c> is <c>int</c> (0/1), not <c>bool</c>, here. See <see cref="Widget"/> for why.
     /// </para>
@@ -169,11 +167,8 @@ namespace Forget.Tests.Oracle
         }
 
         [Fact]
-        public async Task InsertRangeAsync_UsesRealDiscoveredCastExpressionsWithoutOra01790()
+        public async Task InsertRangeAsync_InsertsRowsWithNullsInDifferentColumns()
         {
-            // This is the actual point of the whole DUAL/UNION ALL/CAST mechanism: OracleFixture already ran the
-            // real PL/SQL column-discovery block against this schema (not hand-seeded metadata), so if the cast
-            // expressions it found are wrong for any of these column types, this insert throws ORA-01790.
             Widget[] widgets =
             [
                 new() { Id = 70, Name = "Batch A", Nickname = null, Quantity = 5, IsActive = 1, Price = 9.99m },

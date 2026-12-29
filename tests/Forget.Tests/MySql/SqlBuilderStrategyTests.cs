@@ -262,32 +262,38 @@ namespace Forget.Tests.MySql
         }
 
         [Fact]
-        public void UpdateInsertRange_UpdatesThenInsertsIfTheRowDoesNotExist()
+        public void UpdateInsertRange_UpdatesThenInsertsTheRowsThatDoNotExist()
         {
-            string sql = _strategy.UpdateInsertRangeSqlBuilder<GeneratedIntRow>().Render("<<SET>>", "<<KEY>>", "<<VALUES>>", "<<KEY>>", "<<SET>>");
+            string sql = _strategy.UpdateInsertRangeSqlBuilder<GeneratedIntRow>().Render("<<ROWS>>", "<<ROWS>>");
 
             Assert.Equal(Golden(
-                "UPDATE `GeneratedInt`",
+                "UPDATE `GeneratedInt` AS `target`",
+                "INNER JOIN (",
+                "<<ROWS>>",
+                ") AS `source` (`Name`, `Id`)",
+                "ON",
+                "    `target`.`Id` = `source`.`Id`",
                 "SET",
-                "<<SET>>",
-                "WHERE",
-                "<<KEY>>;",
+                "    `target`.`Name` = `source`.`Name`;",
                 "",
                 "INSERT INTO `GeneratedInt` (",
                 "    `Name`",
                 ")",
                 "SELECT",
-                "<<VALUES>>",
+                "    `source`.`Name`",
+                "FROM (",
+                "<<ROWS>>",
+                ") AS `source` (`Name`, `Id`)",
                 "WHERE NOT EXISTS (",
                 "    SELECT",
                 "        1",
                 "    FROM",
-                "        `GeneratedInt`",
+                "        `GeneratedInt` AS `target`",
                 "    WHERE",
-                "<<KEY>>",
+                "        `target`.`Id` = `source`.`Id`",
                 ")",
                 "ON DUPLICATE KEY UPDATE",
-                "<<SET>>;"), sql);
+                "    `Name` = `source`.`Name`;"), sql);
         }
 
         [Fact]

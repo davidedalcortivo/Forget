@@ -3,6 +3,7 @@ using Forget.Core.Abstractions.Strategies;
 using Forget.Core.Caching;
 using Forget.Core.Models;
 using System.Data.Common;
+using System.Text;
 
 
 namespace Forget.SqlServer.Strategies
@@ -17,13 +18,15 @@ namespace Forget.SqlServer.Strategies
         {
             ArgumentNullException.ThrowIfNull(entity);
 
+            StringBuilder sqlBuffer = new();
             DynamicParameters parameters = new();
-            string sql = RenderUpdateInsertSql(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertSql, parameters, entity, string.Empty, "    ", "        ");
+
+            RenderUpdateInsertSql(sqlBuffer, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertSql, parameters, entity, string.Empty, "    ", "        ");
 
             if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.OutputParameter)
                 AddGeneratedIdParameter(parameters, SqlTranslationContext.GeneratedIdParameterName, EntityInfoCache<TEntity>.IdProperty.PropertyType);
 
-            return new(sql, parameters);
+            return new(sqlBuffer.ToString(), parameters);
         }
 
         public override IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class

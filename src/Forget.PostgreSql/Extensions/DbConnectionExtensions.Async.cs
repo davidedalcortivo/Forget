@@ -22,15 +22,17 @@ namespace Forget.PostgreSql.Extensions
         /// <param name="cancellationToken">A token that can be used to cancel the operation.</param>
         /// <returns>A task that represents the asynchronous operation.</returns>
         /// <remarks>
-        /// PostgreSQL needs to know each column's actual position in the table to build its update-range commands
-        /// safely. The first call for a given <typeparamref name="TEntity"/> and connection queries PostgreSQL's
+        /// PostgreSQL needs to know each column's actual data type to read the rows of its update-range, insert-range, and
+        /// upsert-range commands. The first call for a given <typeparamref name="TEntity"/> and connection queries PostgreSQL's
         /// system catalogs and caches the result; later calls for the same combination return immediately without
         /// hitting the database again.
         /// <para>
-        /// Calling this ahead of time is required before using
-        /// <see cref="UpdateRangeCommands{TEntity}(NpgsqlConnection, IEnumerable{TEntity}, int)"/> directly. The
-        /// corresponding <c>UpdateRange</c>/<c>UpdateRangeAsync</c> execution methods in this class call it
-        /// automatically and do not need it called first.
+        /// Calling this ahead of time is required before using <see cref="UpdateRangeCommands{TEntity}(NpgsqlConnection, IEnumerable{TEntity}, int)"/>,
+        /// <see cref="InsertRangeCommands{TEntity}(NpgsqlConnection, IEnumerable{TEntity}, bool, int)"/>, or
+        /// <see cref="UpsertRangeCommands{TEntity}(NpgsqlConnection, IEnumerable{TEntity}, bool, int)"/> directly, unless the last
+        /// two are called with <c>populateIds</c>. The corresponding <c>UpdateRange</c>/<c>UpdateRangeAsync</c>,
+        /// <c>InsertRange</c>/<c>InsertRangeAsync</c>, and <c>UpsertRange</c>/<c>UpsertRangeAsync</c> execution methods in this
+        /// class call it automatically and do not need it called first.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
@@ -1190,6 +1192,12 @@ namespace Forget.PostgreSql.Extensions
         /// is included in the generated <c>INSERT</c>, including the identifier property
         /// unless it is itself database-generated.
         /// <para>
+        /// This automatically ensures the database's metadata for <typeparamref name="TEntity"/> is loaded
+        /// on <paramref name="connection"/> before building any commands, so, unlike
+        /// <see cref="InsertRangeCommands{TEntity}(NpgsqlConnection, IEnumerable{TEntity}, bool, int)"/>, calling
+        /// <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c> first is not required.
+        /// </para>
+        /// <para>
         /// When no <paramref name="transaction"/> is provided, this method begins one, commits it on success, and
         /// rolls it back if execution fails. This keeps the entire operation atomic regardless of
         /// how many statements or round trips are required. Passing an explicit <paramref name="transaction"/>
@@ -1216,6 +1224,10 @@ namespace Forget.PostgreSql.Extensions
         public static async Task<int> InsertRangeAsync<TEntity>(this NpgsqlConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500, NpgsqlTransaction? transaction = null, int? commandTimeout = null, CancellationToken cancellationToken = default) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
+
+            if (!populateIds)
+                await DbExecutionStrategy.Instance.LoadDbCacheImplAsync<TEntity>(connection, false, commandTimeout, cancellationToken).ConfigureAwait(false);
+
             return await DbExecutionStrategy.Instance.InsertRangeImplAsync(connection, false, entities, populateIds, batchSize, 0, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
@@ -1398,6 +1410,12 @@ namespace Forget.PostgreSql.Extensions
         /// distinct.
         /// </para>
         /// <para>
+        /// This automatically ensures the database's metadata for <typeparamref name="TEntity"/> is loaded
+        /// on <paramref name="connection"/> before building any commands, so, unlike
+        /// <see cref="UpsertRangeCommands{TEntity}(NpgsqlConnection, IEnumerable{TEntity}, bool, int)"/>, calling
+        /// <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c> first is not required.
+        /// </para>
+        /// <para>
         /// When no <paramref name="transaction"/> is provided, this method begins one, commits it on success, and
         /// rolls it back if execution fails. This keeps the entire operation atomic regardless of
         /// how many statements or round trips are required. Passing an explicit <paramref name="transaction"/>
@@ -1414,9 +1432,9 @@ namespace Forget.PostgreSql.Extensions
         /// <para>
         /// When a property of the key is marked with <c>DatabaseGeneratedOption.Identity</c>, as when no property is marked with
         /// <see cref="UpsertKeyAttribute"/> and the database generates the identifier, and the key of an entity has a value,
-        /// this executes for that entity an <c>UPDATE</c> of the row with that key, followed by an <c>INSERT</c> that
-        /// runs only if there is no such row. This is slower than matching on a natural key. An entity whose key has no value
-        /// (zero, empty or <see langword="null"/>) is a new row, and is written with the statement described above.
+        /// this executes for the entities like it an <c>UPDATE</c> of the rows with those keys, followed by an <c>INSERT</c>
+        /// of the ones that are not in the table. An entity whose key has no value (zero, empty or <see langword="null"/>) is
+        /// a new row, and is written with the statement described above.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
@@ -1431,6 +1449,10 @@ namespace Forget.PostgreSql.Extensions
         public static async Task<int> UpsertRangeAsync<TEntity>(this NpgsqlConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500, NpgsqlTransaction? transaction = null, int? commandTimeout = null, CancellationToken cancellationToken = default) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
+
+            if (!populateIds)
+                await DbExecutionStrategy.Instance.LoadDbCacheImplAsync<TEntity>(connection, false, commandTimeout, cancellationToken).ConfigureAwait(false);
+
             return await DbExecutionStrategy.Instance.UpsertRangeImplAsync(connection, false, entities, populateIds, batchSize, 0, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 

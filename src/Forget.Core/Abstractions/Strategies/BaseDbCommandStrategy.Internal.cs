@@ -83,7 +83,7 @@ namespace Forget.Core.Abstractions.Strategies
             for (int i = 0; i < insertProperties.Length; i++)
             {
                 string propertyName = insertProperties[i].Name;
-                string parameterName = $"{propertyName}{parameterSuffix}";
+                string parameterName = SqlDialectStrategy.GetParameterName($"{propertyName}{parameterSuffix}");
                 object? parameterValue = propertyGettersByPropertyName[propertyName](entity);
 
                 sqlBuffer.Append(indentation);
@@ -108,7 +108,7 @@ namespace Forget.Core.Abstractions.Strategies
             for (int i = 0; i < upsertProperties.Length; i++)
             {
                 string propertyName = upsertProperties[i].Name;
-                string parameterName = $"{propertyName}{parameterSuffix}";
+                string parameterName = SqlDialectStrategy.GetParameterName($"{propertyName}{parameterSuffix}");
                 object? parameterValue = propertyGettersByPropertyName[propertyName](entity);
 
                 updateBuffer.Append(updateIndentation);
@@ -123,7 +123,7 @@ namespace Forget.Core.Abstractions.Strategies
             for (int i = 0; i < upsertKeyProperties.Length; i++)
             {
                 string propertyName = upsertKeyProperties[i].Name;
-                string parameterName = $"{propertyName}{parameterSuffix}";
+                string parameterName = SqlDialectStrategy.GetParameterName($"{propertyName}{parameterSuffix}");
                 object? parameterValue = propertyGettersByPropertyName[propertyName](entity);
 
                 string column = SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[propertyName]);
@@ -137,41 +137,23 @@ namespace Forget.Core.Abstractions.Strategies
             return (updateBuffer, updateKeyBuffer, insertBuffer, insertKeyBuffer);
         }
 
-        protected virtual string RenderUpdateInsertSql<TEntity>(SqlTemplate sqlTemplate, DynamicParameters parameters, TEntity entity, string parameterSuffix, string updateIndentation, string insertIndentation) where TEntity : class
+        protected virtual void RenderUpdateInsertSql<TEntity>(StringBuilder sqlBuffer, SqlTemplate sqlTemplate, DynamicParameters parameters, TEntity entity, string parameterSuffix, string updateIndentation, string insertIndentation) where TEntity : class
         {
             (StringBuilder updateBuffer, StringBuilder updateKeyBuffer, StringBuilder insertBuffer, StringBuilder insertKeyBuffer) = RenderUpdateInsertParameters(parameters, entity, parameterSuffix, updateIndentation, insertIndentation);
-            return sqlTemplate.Render(updateBuffer, updateKeyBuffer, insertBuffer, insertKeyBuffer, updateBuffer);
+            sqlTemplate.RenderTo(sqlBuffer, updateBuffer, updateKeyBuffer, insertBuffer, insertKeyBuffer, updateBuffer);
         }
 
-        protected virtual string RenderUpsertSql<TEntity>(DynamicParameters parameters, TEntity entity, string parameterSuffix) where TEntity : class
+        protected virtual void RenderUpsertSql<TEntity>(StringBuilder sqlBuffer, DynamicParameters parameters, TEntity entity, string parameterSuffix) where TEntity : class
         {
             if (PropertyHelper.HasGeneratedUpsertKey(entity))
-                return RenderUpdateInsertSql(SqlBuilderCache<TEntity, TStrategy>.UpdateInsertSql, parameters, entity, parameterSuffix, "    ", "    ");
-
-            return SqlBuilderCache<TEntity, TStrategy>.UpsertSql.Render(RenderInsertParameters(parameters, entity, parameterSuffix, "    "));
+                RenderUpdateInsertSql(sqlBuffer, SqlBuilderCache<TEntity, TStrategy>.UpdateInsertSql, parameters, entity, parameterSuffix, "    ", "    ");
+            else
+                SqlBuilderCache<TEntity, TStrategy>.UpsertSql.RenderTo(sqlBuffer, RenderInsertParameters(parameters, entity, parameterSuffix, "    "));
         }
 
-        protected virtual string RenderGeneratedIdUpsertSql<TEntity>(DynamicParameters parameters, TEntity entity, int row) where TEntity : class
+        protected virtual void RenderGeneratedIdUpsertSql<TEntity>(StringBuilder sqlBuffer, DynamicParameters parameters, TEntity entity, int row) where TEntity : class
         {
-            return RenderUpsertSql(parameters, entity, $"_{row}");
-        }
-
-        protected virtual List<DbCommandInfo> BuildUpdateInsertRangeCommands<TEntity>(SqlTemplate sqlTemplate, TEntity[] entities, int batchSize) where TEntity : class
-        {
-            return BuildRangeCommands(entities.Length, batchSize, 0, (batchStart, start, end, parameters) =>
-            {
-                StringBuilder sqlBuffer = new();
-
-                for (int j = start; j < end; j++)
-                {
-                    sqlBuffer.Append(RenderUpdateInsertSql(sqlTemplate, parameters, entities[j], $"_{j - batchStart}", "    ", "    "));
-
-                    if (j < end - 1)
-                        sqlBuffer.AppendLine();
-                }
-
-                return sqlBuffer.ToString();
-            }, string.Empty, string.Empty);
+            RenderUpsertSql(sqlBuffer, parameters, entity, $"_{row}");
         }
 
         protected virtual List<DbCommandInfo> BuildGeneratedIdInsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize, string parameterIndentation) where TEntity : class
@@ -185,7 +167,7 @@ namespace Forget.Core.Abstractions.Strategies
             SqlTemplate insertRangeSql = SqlBuilderCache<TEntity, TStrategy>.GeneratedIdInsertRangeSql;
             bool useOutputParameter = SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.OutputParameter;
 
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchStart, start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchBuffer, batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
@@ -194,7 +176,7 @@ namespace Forget.Core.Abstractions.Strategies
                     string parameterSuffix = $"_{j - batchStart}";
                     string idParameterName = $"{SqlTranslationContext.GeneratedIdParameterName}{parameterSuffix}";
 
-                    sqlBuffer.Append(insertSql.Render(RenderInsertParameters(parameters, entityArray[j], parameterSuffix, parameterIndentation), SqlDialectStrategy.RenderParameter(idParameterName)));
+                    insertSql.RenderTo(sqlBuffer, RenderInsertParameters(parameters, entityArray[j], parameterSuffix, parameterIndentation), SqlDialectStrategy.RenderParameter(idParameterName));
 
                     if (useOutputParameter)
                         AddGeneratedIdParameter(parameters, idParameterName, idType);
@@ -203,7 +185,7 @@ namespace Forget.Core.Abstractions.Strategies
                         sqlBuffer.AppendLine();
                 }
 
-                return insertRangeSql.Render(sqlBuffer);
+                insertRangeSql.RenderTo(batchBuffer, sqlBuffer);
             }, string.Empty, string.Empty);
         }
 
@@ -215,19 +197,19 @@ namespace Forget.Core.Abstractions.Strategies
             TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
             SqlTemplate upsertRangeSql = SqlBuilderCache<TEntity, TStrategy>.GeneratedIdUpsertRangeSql;
 
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchStart, start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchBuffer, batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
                 for (int j = start; j < end; j++)
                 {
-                    sqlBuffer.Append(RenderGeneratedIdUpsertSql(parameters, entityArray[j], j - batchStart));
+                    RenderGeneratedIdUpsertSql(sqlBuffer, parameters, entityArray[j], j - batchStart);
 
                     if (j < end - 1)
                         sqlBuffer.AppendLine();
                 }
 
-                return upsertRangeSql.Render(sqlBuffer);
+                upsertRangeSql.RenderTo(batchBuffer, sqlBuffer);
             }, string.Empty, string.Empty);
         }
 
@@ -281,7 +263,7 @@ namespace Forget.Core.Abstractions.Strategies
         protected virtual DbCommandInfo BuildGetByIdCommand<TEntity>(PropertyInfo idProperty, object id) where TEntity : class
         {
             DynamicParameters parameters = new();
-            string idParameterName = idProperty.Name;
+            string idParameterName = SqlDialectStrategy.GetParameterName(idProperty.Name);
 
             string sql = SqlBuilderCache<TEntity, TStrategy>.GetByIdSql.Render(SqlDialectStrategy.RenderParameter(idParameterName));
             parameters.Add(idParameterName, id);
@@ -334,13 +316,14 @@ namespace Forget.Core.Abstractions.Strategies
 
             for (int i = 0; i < properties.Count; i++)
             {
-                string parameterName = properties[i].Name;
-                object? parameterValue = propertyGetter(parameterName);
+                string propertyName = properties[i].Name;
+                string parameterName = SqlDialectStrategy.GetParameterName(propertyName);
+                object? parameterValue = propertyGetter(propertyName);
 
                 sqlBuffer.Append("    ");
-                sqlBuffer.Append(SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[parameterName]));
+                sqlBuffer.Append(SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[propertyName]));
                 sqlBuffer.Append(" = ");
-                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, propertiesByPropertyName[parameterName].PropertyType);
+                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, propertiesByPropertyName[propertyName].PropertyType);
                 sqlBuffer.AppendSeparator(i, properties.Count, false);
             }
 
@@ -364,9 +347,9 @@ namespace Forget.Core.Abstractions.Strategies
             ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
 
             DynamicParameters parameters = new();
-            string idParameterName = idProperty.Name;
+            string idParameterName = SqlDialectStrategy.GetParameterName(idProperty.Name);
 
-            string clause = $"{SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idParameterName])} = {SqlDialectStrategy.RenderParameter(idParameterName)}";
+            string clause = $"{SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idProperty.Name])} = {SqlDialectStrategy.RenderParameter(idParameterName)}";
             parameters.Add(idParameterName, id);
 
             return BuildDeleteCommand<TEntity>(clause, parameters);
@@ -401,7 +384,7 @@ namespace Forget.Core.Abstractions.Strategies
             return new();
         }
 
-        protected virtual List<DbCommandInfo> BuildRangeCommands(int count, int batchSize, int chunkSize, Func<int, int, int, DynamicParameters, string> renderChunk, string chunkSeparator, string batchTerminator)
+        protected virtual List<DbCommandInfo> BuildRangeCommands(int count, int batchSize, int chunkSize, Action<StringBuilder, int, int, int, DynamicParameters> renderChunk, string chunkSeparator, string batchTerminator)
         {
             if (count == 0)
                 return [];
@@ -412,6 +395,7 @@ namespace Forget.Core.Abstractions.Strategies
             List<DbCommandInfo> commands = new((count + batchSize - 1) / batchSize);
             StringBuilder batchBuffer = new();
             DynamicParameters parameters = CreateRangeParameters();
+            string sql = string.Empty;
             int _batchSize = batchSize;
             int s = 0;
 
@@ -422,13 +406,17 @@ namespace Forget.Core.Abstractions.Strategies
 
                 int end = Math.Min(i + _batchSize, count);
 
-                batchBuffer.Append(renderChunk(i - s, i, end, parameters));
+                renderChunk(batchBuffer, i - s, i, end, parameters);
                 s += end - i;
 
                 if (s >= batchSize || end >= count)
                 {
                     batchBuffer.Append(batchTerminator);
-                    commands.Add(new(batchBuffer.ToString(), parameters));
+
+                    if (!batchBuffer.Equals(sql))
+                        sql = batchBuffer.ToString();
+
+                    commands.Add(new(sql, parameters) { RowCount = s });
                     batchBuffer.Clear();
                     parameters = CreateRangeParameters();
                     s = 0;
@@ -442,21 +430,88 @@ namespace Forget.Core.Abstractions.Strategies
             return commands;
         }
 
+        protected virtual bool HaveSameParameterType(Type propertyType, object left, object right)
+        {
+            return (propertyType != typeof(object) && !propertyType.IsAbstract) || left.GetType() == right.GetType();
+        }
+
+        protected virtual int CountRowsOfSameType(Type propertyType, object?[] values)
+        {
+            object? first = null;
+            int count = 0;
+
+            foreach (object? value in values)
+            {
+                if (value is not null)
+                {
+                    first ??= value;
+
+                    if (!HaveSameParameterType(propertyType, first, value))
+                        return count;
+                }
+
+                count++;
+            }
+
+            return count;
+        }
+
+        protected virtual List<DbCommandInfo> BuildArrayRangeCommands<TEntity>(string sql, TEntity[] entities, IReadOnlyList<PropertyInfo> properties, int batchSize, Action<IDbCommand, IDbDataParameter[][]> bindArrays, Action<DynamicParameters>? addOutputParameters) where TEntity : class
+        {
+            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
+            string[] parameterNames = [.. properties.Select(x => SqlDialectStrategy.GetParameterName(x.Name))];
+
+            if (batchSize <= 0)
+                batchSize = entities.Length;
+
+            List<DbCommandInfo> commands = [];
+            int start = 0;
+
+            while (start < entities.Length)
+            {
+                object?[][] columns = new object?[properties.Count][];
+                int rowCount = Math.Min(batchSize, entities.Length - start);
+
+                for (int i = 0; i < columns.Length; i++)
+                {
+                    Func<TEntity, object?> propertyGetter = propertyGettersByPropertyName[properties[i].Name];
+                    object?[] values = new object?[rowCount];
+
+                    for (int j = 0; j < rowCount; j++)
+                        values[j] = propertyGetter(entities[start + j]);
+
+                    columns[i] = values;
+                    rowCount = CountRowsOfSameType(properties[i].PropertyType, values);
+                }
+
+                for (int i = 0; i < columns.Length; i++)
+                    Array.Resize(ref columns[i], rowCount);
+
+                ArrayDynamicParameters parameters = new(parameterNames, columns, rowCount, bindArrays);
+                addOutputParameters?.Invoke(parameters);
+
+                commands.Add(new(sql, parameters) { RowCount = rowCount });
+                start += rowCount;
+            }
+
+            return commands;
+        }
+
         protected virtual List<DbCommandInfo> BuildInRangeCommands(SqlTemplate sqlTemplate, int idCount, Func<int, int, Array> createIdArray, int batchSize, int chunkSize, PropertyInfo idProperty, bool useUnion)
         {
             string chunkSeparator = useUnion ? $"{Environment.NewLine}UNION ALL{Environment.NewLine}" : $"{SqlDialectStrategy.Terminator}{Environment.NewLine}";
             int j = 0;
 
-            return BuildRangeCommands(idCount, batchSize, chunkSize, (batchStart, start, end, parameters) =>
+            return BuildRangeCommands(idCount, batchSize, chunkSize, (batchBuffer, batchStart, start, end, parameters) =>
             {
                 if (start == batchStart)
                     j = 0;
 
-                string parameterName = $"{idProperty.Name}Array_{j}_";
+                string parameterName = SqlDialectStrategy.GetParameterName($"{idProperty.Name}Array_{j}_");
                 parameters.Add(parameterName, createIdArray(start, end));
                 j++;
 
-                return sqlTemplate.RenderWithoutLastTerminator(SqlDialectStrategy.RenderParameter(parameterName));
+                sqlTemplate.RenderToWithoutLastTerminator(batchBuffer, SqlDialectStrategy.RenderParameter(parameterName));
             }, chunkSeparator, SqlDialectStrategy.Terminator);
         }
 

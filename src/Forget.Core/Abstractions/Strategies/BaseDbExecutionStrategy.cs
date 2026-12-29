@@ -210,7 +210,7 @@ namespace Forget.Core.Abstractions.Strategies
             IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.InsertRangeCommands(connection, entityArray, populateIds, batchSize, chunkSize);
 
             if (populateIds)
-                return await ExecuteGeneratedIdRangeImplAsync(connection, sync, commands, entityArray, batchSize, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+                return await ExecuteGeneratedIdRangeImplAsync(connection, sync, commands, entityArray, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
 
             return await ExecuteRangeImplAsync(connection, sync, commands, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
@@ -241,7 +241,7 @@ namespace Forget.Core.Abstractions.Strategies
             IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.UpsertRangeCommands(connection, entityArray, populateIds, batchSize, chunkSize);
 
             if (populateIds)
-                return await ExecuteGeneratedIdRangeImplAsync(connection, sync, commands, entityArray, batchSize, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+                return await ExecuteGeneratedIdRangeImplAsync(connection, sync, commands, entityArray, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
 
             return await ExecuteRangeImplAsync(connection, sync, commands, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }

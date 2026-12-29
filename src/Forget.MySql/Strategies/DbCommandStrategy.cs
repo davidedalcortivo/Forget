@@ -21,10 +21,11 @@ namespace Forget.MySql.Strategies
         {
             ArgumentNullException.ThrowIfNull(entity);
 
+            StringBuilder sqlBuffer = new();
             DynamicParameters parameters = new();
-            string sql = RenderUpsertSql(parameters, entity, string.Empty);
 
-            return new(sql, parameters);
+            RenderUpsertSql(sqlBuffer, parameters, entity, string.Empty);
+            return new(sqlBuffer.ToString(), parameters);
         }
 
         public override IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
@@ -36,27 +37,7 @@ namespace Forget.MySql.Strategies
             if (entityArray.Length == 0)
                 return [];
 
-            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
-            SqlTemplate updateRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql;
-
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchStart, start, end, parameters) =>
-            {
-                StringBuilder sqlBuffer = new();
-
-                for (int j = start; j < end; j++)
-                {
-                    sqlBuffer.Append("    SELECT ");
-                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, properties, entityArray[j], j - batchStart);
-
-                    if (j < end - 1)
-                    {
-                        sqlBuffer.AppendLine();
-                        sqlBuffer.AppendLine("    UNION ALL");
-                    }
-                }
-
-                return updateRangeSql.Render(sqlBuffer);
-            }, string.Empty, string.Empty);
+            return BuildSourceRangeCommands(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql, entityArray, EntityInfoCache<TEntity>.Properties, batchSize);
         }
 
         public override IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
@@ -75,9 +56,9 @@ namespace Forget.MySql.Strategies
             SqlTemplate upsertRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertRangeSql;
 
             (TEntity[] keyedEntities, TEntity[] otherEntities) = SplitByGeneratedUpsertKey(entityArray);
-            List<DbCommandInfo> commands = BuildUpdateInsertRangeCommands(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertRangeSql, keyedEntities, batchSize);
+            List<DbCommandInfo> commands = BuildSourceRangeCommands(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertRangeSql, keyedEntities, EntityInfoCache<TEntity>.UpdateInsertProperties, batchSize);
 
-            commands.AddRange(BuildRangeCommands(otherEntities.Length, batchSize, 0, (batchStart, start, end, parameters) =>
+            commands.AddRange(BuildRangeCommands(otherEntities.Length, batchSize, 0, (batchBuffer, batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
@@ -89,7 +70,7 @@ namespace Forget.MySql.Strategies
                     sqlBuffer.AppendSeparator(j, end, false);
                 }
 
-                return upsertRangeSql.Render(sqlBuffer);
+                upsertRangeSql.RenderTo(batchBuffer, sqlBuffer);
             }, string.Empty, string.Empty));
 
             return commands;

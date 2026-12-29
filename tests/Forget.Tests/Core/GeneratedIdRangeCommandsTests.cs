@@ -1,4 +1,5 @@
 using Dapper;
+using Forget.Core.Caching;
 using Forget.Core.Models;
 using Forget.MySql.Extensions;
 using Forget.Oracle.Extensions;
@@ -104,34 +105,24 @@ namespace Forget.Tests.Core
         }
 
         [Fact]
-        public void Oracle_InsertsEachRowInABlockAndReturnsItsKeyInAParameter()
+        public void Oracle_InsertsTheRowsAsArraysAndReturnsTheKeysInAParameter()
         {
-            DbCommandInfo command = Assert.Single(_oracle.InsertRangeCommands(NewProducts(2), populateIds: true));
+            Product[] products = NewProducts(2);
+            DbCommandInfo command = Assert.Single(_oracle.InsertRangeCommands(products, populateIds: true));
 
             Assert.Equal(Lines("""
-                BEGIN
-                    INSERT INTO "shop"."Products" (
-                        "Name",
-                        "UnitPrice"
-                    )
-                    VALUES (
-                        :Name_0,
-                        :Price_0
-                    )
-                    RETURNING "Id" INTO :p_0_0;
-
-                    INSERT INTO "shop"."Products" (
-                        "Name",
-                        "UnitPrice"
-                    )
-                    VALUES (
-                        :Name_1,
-                        :Price_1
-                    )
-                    RETURNING "Id" INTO :p_0_1;
-                END;
+                INSERT INTO "shop"."Products" (
+                    "Name",
+                    "UnitPrice"
+                )
+                VALUES (
+                    :Name,
+                    :Price
+                )
+                RETURNING "Id" INTO :p_0
                 """), Lines(command.Sql));
-            Assert.Equal(["Name_0", "Price_0", "p_0_0", "Name_1", "Price_1", "p_0_1"], command.Parameters!.ParameterNames);
+            Assert.Equal(["Name", "Price", "p_0"], command.Parameters!.ParameterNames);
+            Assert.Equal(products.Select(x => x.Name), command.Parameters.Get<IReadOnlyList<object?>>("Name"));
         }
 
         [Fact]
@@ -234,18 +225,21 @@ namespace Forget.Tests.Core
             Assert.All([_mySql.InsertRangeCommands(products, true, 10), _oracle.InsertRangeCommands(products, true, 10), _postgreSql.InsertRangeCommands(products, true, 10), _sqlServer.InsertRangeCommands(products, true, 10)], x =>
             {
                 Assert.Equal(3, x.Count);
-                Assert.Single(x.Select(y => y.Sql).Distinct());
-                Assert.Equal(["name 0", "name 10", "name 20"], x.Select(y => y.Parameters!.Get<string>("Name_0")));
+                Assert.All(x, y => Assert.Same(x[0].Sql, y.Sql));
+                Assert.Equal(["name 0", "name 10", "name 20"], x.Select(y => y.Parameters!.ParameterNames.Contains("Name") ? y.Parameters.Get<IReadOnlyList<object?>>("Name")[0] : y.Parameters.Get<string>("Name_0")));
             });
         }
 
         [Fact]
         public void WithoutPopulateIds_TheCommandsAreTheUsualOnes()
         {
+            using NpgsqlConnection postgreSql = new("Host=db1;Database=Inserts;Username=u;Password=p");
             Product[] products = NewProducts(2);
 
+            DbColumnInfoCache<Product>.Add(Forget.PostgreSql.Strategies.SqlDialectStrategy.Instance.GetConnectionId(postgreSql), EntityInfoCache<Product>.ColumnNamesByPropertyName.Values.ToDictionary(x => x, x => new DbColumnInfo { Name = x, DataType = "text", IsScalar = true }));
+
             Assert.DoesNotContain("LAST_INSERT_ID", Assert.Single(_mySql.InsertRangeCommands(products)).Sql);
-            Assert.DoesNotContain("RETURNING", Assert.Single(_postgreSql.InsertRangeCommands(products)).Sql);
+            Assert.DoesNotContain("RETURNING", Assert.Single(postgreSql.InsertRangeCommands(products)).Sql);
             Assert.DoesNotContain("OUTPUT", Assert.Single(_sqlServer.InsertRangeCommands(products)).Sql);
         }
 

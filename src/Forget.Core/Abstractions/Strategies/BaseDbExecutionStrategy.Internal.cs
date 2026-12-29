@@ -11,6 +11,8 @@ namespace Forget.Core.Abstractions.Strategies
 {
     internal abstract partial class BaseDbExecutionStrategy<TStrategy> : IDbExecutionStrategy where TStrategy : IDbCommandStrategy
     {
+        protected virtual StringComparer ColumnNameComparer { get; } = StringComparer.OrdinalIgnoreCase;
+
         protected virtual void EnsureTransaction(DbConnection connection, DbTransaction? transaction)
         {
             if (transaction is not null && transaction.Connection != connection)
@@ -22,7 +24,39 @@ namespace Forget.Core.Abstractions.Strategies
             return command.Parameters;
         }
 
-        protected abstract Task GetColumnsImplAsync<TEntity>(DbConnection connection, bool sync, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class;
+        protected virtual async Task GetColumnsImplAsync<TEntity>(DbConnection connection, bool sync, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        {
+            string connectionId = SqlDialectStrategy.GetConnectionId(connection);
+            IDictionary<string, DbColumnInfo>? columns = DbColumnInfoCache<TEntity>.GetDictValueOrDefault(connectionId);
+
+            if (columns is null)
+            {
+                SemaphoreSlim semaphore = DbColumnInfoCache<TEntity>.GetSemaphore(connectionId);
+
+                if (sync)
+                    semaphore.Wait(cancellationToken);
+                else
+                    await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+                try
+                {
+                    columns = DbColumnInfoCache<TEntity>.GetDictValueOrDefault(connectionId);
+
+                    if (columns is null)
+                    {
+                        DbCommandInfo command = dbCommandStrategy.GetColumnsCommand<TEntity>(connection);
+                        columns = (await QueryImplAsync<DbColumnInfo>(connection, sync, command, null, null, commandTimeout, cancellationToken).ConfigureAwait(false))
+                            .ToDictionary(x => x.Name, x => x, ColumnNameComparer);
+
+                        DbColumnInfoCache<TEntity>.Add(connectionId, columns);
+                    }
+                }
+                finally
+                {
+                    semaphore.Release();
+                }
+            }
+        }
 
         protected virtual async Task<IReadOnlyList<TEntity>> QueryImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, int? take, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
@@ -230,6 +264,11 @@ namespace Forget.Core.Abstractions.Strategies
             EntityInfoCache<TEntity>.GeneratedIdSetter!(entity, PropertyHelper.ConvertTo(idType, id));
         }
 
+        protected virtual async Task<TResult> ExecuteRangeCommandImplAsync<TResult>(bool sync, DbCommandInfo command, Func<Task<TResult>> execute, DbTransaction? transaction, CancellationToken cancellationToken)
+        {
+            return await execute().ConfigureAwait(false);
+        }
+
         protected virtual async Task<int> ExecuteRangeImplAsync(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken)
         {
             EnsureTransaction(connection, transaction);
@@ -242,13 +281,13 @@ namespace Forget.Core.Abstractions.Strategies
                 int result = 0;
 
                 foreach (DbCommandInfo command in commands)
-                    result += await ExecuteImplAsync(connection, sync, command, x, commandTimeout, cancellationToken).ConfigureAwait(false);
+                    result += await ExecuteRangeCommandImplAsync(sync, command, () => ExecuteImplAsync(connection, sync, command, x, commandTimeout, cancellationToken), transaction, cancellationToken).ConfigureAwait(false);
 
                 return result;
             }, transaction, cancellationToken).ConfigureAwait(false);
         }
 
-        protected virtual async Task<int> ExecuteGeneratedIdRangeImplAsync<TEntity>(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, TEntity[] entities, int batchSize, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        protected virtual async Task<int> ExecuteGeneratedIdRangeImplAsync<TEntity>(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, TEntity[] entities, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             EnsureTransaction(connection, transaction);
 
@@ -264,10 +303,10 @@ namespace Forget.Core.Abstractions.Strategies
 
                 foreach (DbCommandInfo command in commands)
                 {
-                    int idCount = batchSize > 0 ? Math.Min(batchSize, entities.Length - ids.Count) : entities.Length;
-                    (int rows, List<object?> commandIds) = await ExecuteGeneratedIdsImplAsync(connection, sync, command, new ArraySegment<TEntity>(entities, ids.Count, idCount), x, commandTimeout, cancellationToken).ConfigureAwait(false);
+                    ArraySegment<TEntity> commandEntities = new(entities, ids.Count, command.RowCount);
+                    (int rows, List<object?> commandIds) = await ExecuteRangeCommandImplAsync(sync, command, () => ExecuteGeneratedIdsImplAsync(connection, sync, command, commandEntities, x, commandTimeout, cancellationToken), transaction, cancellationToken).ConfigureAwait(false);
 
-                    if (commandIds.Count != idCount || commandIds.Contains(DBNull.Value))
+                    if (commandIds.Count != command.RowCount || commandIds.Contains(DBNull.Value))
                         throw new InvalidOperationException($"The database didn't return the key of every row written for the entity '{typeof(TEntity).Name}'. The keys can only be populated when the database generates them, such as with an identity or auto-increment column.");
 
                     ids.AddRange(commandIds.Select(x => x is null ? null : PropertyHelper.ConvertTo(idType, x)));

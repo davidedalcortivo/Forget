@@ -22,32 +22,32 @@ namespace Forget.Oracle.Strategies
         {
             ArgumentNullException.ThrowIfNull(entity);
 
+            StringBuilder sqlBuffer = new();
             DynamicParameters parameters = new();
 
             if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.OutputParameter)
             {
-                AddGeneratedIdParameter(parameters, SqlTranslationContext.GeneratedIdParameterName, EntityInfoCache<TEntity>.IdProperty.PropertyType);
+                AddGeneratedIdParameter<TEntity>(parameters);
                 parameters.Add(SqlTranslationContext.AffectedRowsParameterName, null, DbType.Int32, ParameterDirection.Output);
 
-                string updateInsertSql = RenderUpdateInsertSql(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertSql, parameters, entity, string.Empty, "        ", "            ");
-                return new(updateInsertSql, parameters);
+                RenderUpdateInsertSql(sqlBuffer, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertSql, parameters, entity, string.Empty, "        ", "            ");
+                return new(sqlBuffer.ToString(), parameters);
             }
 
             ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
             ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
             ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
 
-            StringBuilder sqlBuffer = new();
-
             for (int i = 0; i < properties.Length; i++)
             {
-                string parameterName = properties[i].Name;
-                object? parameterValue = propertyGettersByPropertyName[parameterName](entity);
+                string propertyName = properties[i].Name;
+                string parameterName = SqlDialectStrategy.GetParameterName(propertyName);
+                object? parameterValue = propertyGettersByPropertyName[propertyName](entity);
 
                 sqlBuffer.Append("        ");
                 sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue, properties[i].PropertyType);
                 sqlBuffer.Append(" AS ");
-                sqlBuffer.Append(SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[parameterName]));
+                sqlBuffer.Append(SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[propertyName]));
                 sqlBuffer.AppendSeparator(i, properties.Length, false);
             }
 
@@ -57,15 +57,50 @@ namespace Forget.Oracle.Strategies
 
         public override IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
         {
-            return BuildUpsertRangeCommands(connection, entities, EntityInfoCache<TEntity>.Properties, batchSize, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql, "    ");
+            ArgumentNullException.ThrowIfNull(entities);
+
+            TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
+
+            if (entityArray.Length == 0)
+                return [];
+
+            PropertyInfo[] properties = [.. EntityInfoCache<TEntity>.UpdateProperties, EntityInfoCache<TEntity>.IdProperty];
+            DbColumnInfo[] columns = GetColumns<TEntity>(connection, properties);
+
+            StringBuilder sqlBuffer = new();
+
+            for (int i = 0; i < columns.Length - 1; i++)
+            {
+                sqlBuffer.Append("    ");
+                sqlBuffer.Append(SqlDialectStrategy.RenderIdentifier(columns[i].Name));
+                sqlBuffer.Append(" = ");
+                sqlBuffer.Append(RenderCastParameter(properties[i], columns[i]));
+                sqlBuffer.AppendSeparator(i, columns.Length - 1, false);
+            }
+
+            sqlBuffer.AppendWhereClause($"{SqlDialectStrategy.RenderIdentifier(columns[^1].Name)} = {RenderCastParameter(properties[^1], columns[^1])}", string.Empty);
+
+            string sql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql.Render(sqlBuffer);
+            return BuildArrayRangeCommands(sql, entityArray, properties, batchSize, CreateArrayBinder(properties, columns, true), null);
         }
 
         public override IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
-            if (populateIds)
-                return BuildGeneratedIdInsertRangeCommands(entities, batchSize, "        ");
+            ArgumentNullException.ThrowIfNull(entities);
 
-            return BuildUpsertRangeCommands(connection, entities, EntityInfoCache<TEntity>.InsertProperties, batchSize, SqlBuilderCache<TEntity, SqlBuilderStrategy>.InsertRangeSql, string.Empty);
+            if (populateIds)
+                EnsureGeneratedId<TEntity>();
+
+            TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
+
+            if (entityArray.Length == 0)
+                return [];
+
+            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
+            SqlTemplate insertRangeSql = populateIds ? SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdInsertSql : SqlBuilderCache<TEntity, SqlBuilderStrategy>.InsertRangeSql;
+
+            string sql = insertRangeSql.Render(RenderInsertParameters(new(), entityArray[0], string.Empty, "    "));
+            return BuildArrayRangeCommands(sql, entityArray, insertProperties, batchSize, CreateArrayBinder(insertProperties, [], false), populateIds ? AddGeneratedIdParameter<TEntity> : null);
         }
 
         public override IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
@@ -73,7 +108,29 @@ namespace Forget.Oracle.Strategies
             if (populateIds)
                 return BuildGeneratedIdUpsertRangeCommands(entities, batchSize);
 
-            return BuildUpsertRangeCommands(connection, entities, EntityInfoCache<TEntity>.Properties, batchSize, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertRangeSql, "    ");
+            ArgumentNullException.ThrowIfNull(entities);
+
+            TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
+
+            if (entityArray.Length == 0)
+                return [];
+
+            ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
+            DbColumnInfo[] columns = GetColumns<TEntity>(connection, properties);
+
+            StringBuilder sqlBuffer = new();
+
+            for (int i = 0; i < columns.Length; i++)
+            {
+                sqlBuffer.Append("        ");
+                sqlBuffer.Append(RenderCastParameter(properties[i], columns[i]));
+                sqlBuffer.Append(" AS ");
+                sqlBuffer.Append(SqlDialectStrategy.RenderIdentifier(columns[i].Name));
+                sqlBuffer.AppendSeparator(i, columns.Length, false);
+            }
+
+            string sql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertRangeSql.Render(sqlBuffer);
+            return BuildArrayRangeCommands(sql, entityArray, properties, batchSize, CreateArrayBinder(properties, columns, true), null);
         }
     }
 }

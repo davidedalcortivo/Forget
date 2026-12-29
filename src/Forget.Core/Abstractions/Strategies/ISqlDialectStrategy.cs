@@ -14,6 +14,7 @@ namespace Forget.Core.Abstractions.Strategies
 
         string RenderIdentifier(string name);
         string RenderTable(string? schemaName, string tableName);
+        string GetParameterName(string name);
         string RenderParameter(string name);
         string Concat(params string[] parts);
         string ToLower(string sql);

@@ -171,18 +171,20 @@ namespace Forget.Tests.PostgreSql
         }
 
         [Fact]
-        public void UpsertRangeCommands_SendTheNewRowsInOneStatement_AfterTheOnesWithAnId()
+        public async Task UpsertRangeCommands_SendTheNewRowsInOneStatement_AfterTheOnesWithAnId()
         {
+            await _fixture.Connection.LoadDbCacheAsync<GeneratedLongRow>(cancellationToken: Ct);
             GeneratedLongRow[] rows = [new() { Name = "a" }, new() { Uid = 1, Name = "b" }, new() { Name = "c" }, new() { Uid = 2, Name = "d" }, new() { Name = "e" }];
 
             IReadOnlyList<DbCommandInfo> commands = _fixture.Connection.UpsertRangeCommands(rows);
 
             Assert.Equal(2, commands.Count);
             Assert.StartsWith("UPDATE", commands[0].Sql);
-            Assert.Equal(2, commands[0].Sql.Split("WHERE NOT EXISTS").Length - 1);
+            Assert.Contains("WHERE NOT EXISTS", commands[0].Sql);
             Assert.StartsWith("INSERT", commands[1].Sql);
             Assert.DoesNotContain("WHERE", commands[1].Sql);
-            Assert.Equal(["a", "c", "e"], commands[1].Parameters!.ParameterNames.Select(x => commands[1].Parameters!.Get<string>(x)));
+            Assert.Equal(["b", "d"], commands[0].Parameters!.Get<IReadOnlyList<object?>>("Name"));
+            Assert.Equal(["a", "c", "e"], commands[1].Parameters!.Get<IReadOnlyList<object?>>("Name"));
             Assert.Equal(3, _fixture.Connection.UpsertRangeCommands(rows, batchSize: 2).Count);
         }
 

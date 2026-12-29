@@ -1251,9 +1251,9 @@ namespace Forget.MySql.Extensions
         /// <para>
         /// When a property of the key is marked with <c>DatabaseGeneratedOption.Identity</c>, as when no property is marked with
         /// <see cref="UpsertKeyAttribute"/> and the database generates the identifier, and the key of an entity has a value,
-        /// this executes for that entity an <c>UPDATE</c> of the row with that key, followed by an <c>INSERT</c> that
-        /// runs only if there is no such row. This is slower than matching on a natural key. An entity whose key has no value
-        /// (zero, empty or <see langword="null"/>) is a new row, and is written with the statement described above.
+        /// this executes for the entities like it an <c>UPDATE</c> of the rows with those keys, followed by an <c>INSERT</c>
+        /// of the ones that are not in the table. An entity whose key has no value (zero, empty or <see langword="null"/>) is
+        /// a new row, and is written with the statement described above.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">

@@ -234,7 +234,8 @@ namespace Forget.Tests.Oracle
 
         private static void AssertOnlyOracleErrors(ConcurrentBag<Exception> failures, params int[] allowedNumbers)
         {
-            Exception[] unexpected = [.. failures.Where(f => !(f is OracleException oracle && allowedNumbers.Contains(oracle.Number)))];
+            // A multi-row write that fails gives ORA-24381, with the error of the row next to it.
+            Exception[] unexpected = [.. failures.Where(f => !(f is OracleException oracle && oracle.Errors.Cast<OracleError>().All(x => x.Number == 24381 || allowedNumbers.Contains(x.Number))))];
 
             Assert.True(unexpected.Length == 0, Environment.NewLine + string.Join(Environment.NewLine, unexpected.Select(f => $"{f.GetType().Name}: {f.Message}").Distinct()));
         }

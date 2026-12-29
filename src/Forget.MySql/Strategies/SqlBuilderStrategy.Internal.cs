@@ -42,20 +42,43 @@ namespace Forget.MySql.Strategies
             return $",{Environment.NewLine}    {idColumn} = IF(LAST_INSERT_ID({targetColumn}), {targetColumn}, {targetColumn})";
         }
 
-        private SqlTemplate BuildUpdateInsertSql<TEntity>(bool isRange) where TEntity : class
+        private string BuildSourceSql<TEntity>(IReadOnlyList<PropertyInfo> sourceProperties) where TEntity : class
         {
-            (string preamble, string epilogue) = isRange ? (string.Empty, string.Empty) : BuildGeneratedIdSql<TEntity>();
-            string assignment = isRange ? string.Empty : BuildGeneratedIdAssignment<TEntity>();
+            StringBuilder sqlBuffer = new();
+
+            sqlBuffer.AppendLine("(");
+            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
+            sqlBuffer.Append(") AS ");
+            sqlBuffer.Append(SqlDialectStrategy.RenderIdentifier("source"));
+            sqlBuffer.Append(" (");
+            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, sourceProperties, null, string.Empty, false, true);
+            sqlBuffer.Append(')');
+
+            return sqlBuffer.ToString();
+        }
+
+        private string BuildUpdateFromSourceSql<TEntity>(IReadOnlyList<PropertyInfo> sourceProperties, IReadOnlyList<PropertyInfo> setProperties, string clause) where TEntity : class
+        {
+            string tableName = EntityInfoCache<TEntity>.TableName;
+            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
+
+            string sourceTable = SqlDialectStrategy.RenderIdentifier("source");
+            string targetTable = SqlDialectStrategy.RenderIdentifier("target");
 
             StringBuilder sqlBuffer = new();
 
-            sqlBuffer.AppendLine();
-            sqlBuffer.AppendLine("ON DUPLICATE KEY UPDATE");
-            sqlBuffer.Append(SqlDialectStrategy.Placeholder);
-            sqlBuffer.Append(assignment);
-            sqlBuffer.Append(epilogue);
+            sqlBuffer.Append("UPDATE ");
+            sqlBuffer.Append(SqlDialectStrategy.RenderTable(schemaName, tableName));
+            sqlBuffer.Append(" AS ");
+            sqlBuffer.AppendLine(targetTable);
+            sqlBuffer.Append("INNER JOIN ");
+            sqlBuffer.AppendLine(BuildSourceSql<TEntity>(sourceProperties));
+            sqlBuffer.AppendLine("ON");
+            sqlBuffer.AppendLine(clause);
+            sqlBuffer.Append("SET");
+            sqlBuffer.AppendSetColumns<TEntity>(SqlDialectStrategy, setProperties, sourceTable, targetTable, "    ");
 
-            return BuildUpdateInsertSql<TEntity>(preamble, assignment, string.Empty, sqlBuffer.ToString());
+            return sqlBuffer.ToString();
         }
 
         private SqlTemplate BuildUpsertSql<TEntity>(bool isRange) where TEntity : class

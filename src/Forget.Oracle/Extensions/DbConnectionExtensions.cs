@@ -25,17 +25,15 @@ namespace Forget.Oracle.Extensions
         /// <param name="connection">The connection used to load the cache.</param>
         /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
         /// <remarks>
-        /// Unlike the other providers this library supports, Oracle needs to know each column's actual data type to
-        /// build safe <c>CAST</c> expressions for its update-range, insert-range, and upsert-range commands. The
-        /// first call for a given <typeparamref name="TEntity"/> and connection queries Oracle's data dictionary
-        /// and caches the result; later calls for the same combination return immediately without hitting the
+        /// Oracle needs to know each column's actual data type to build safe <c>CAST</c> expressions for its update-range and
+        /// upsert-range commands. The first call for a given <typeparamref name="TEntity"/> and connection queries Oracle's data
+        /// dictionary and caches the result; later calls for the same combination return immediately without hitting the
         /// database again. If <paramref name="connection"/> is closed when this runs, it is opened and closed for
         /// the duration of the query.
         /// <para>
-        /// Calling this ahead of time is required before using <see cref="UpdateRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>,
-        /// <see cref="InsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/>, or
-        /// <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/> directly. The
-        /// corresponding <c>UpdateRange</c>/<c>UpdateRangeAsync</c>, <c>InsertRange</c>/<c>InsertRangeAsync</c>, and
+        /// Calling this ahead of time is required before using <see cref="UpdateRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>
+        /// or <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/> directly, unless the
+        /// latter is called with <c>populateIds</c>. The corresponding <c>UpdateRange</c>/<c>UpdateRangeAsync</c> and
         /// <c>UpsertRange</c>/<c>UpsertRangeAsync</c> execution methods in this class call it automatically and do not need it called first.
         /// </para>
         /// </remarks>
@@ -1032,8 +1030,15 @@ namespace Forget.Oracle.Extensions
         /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
         /// <returns>The total number of rows affected across all round trips.</returns>
         /// <remarks>
-        /// Each round trip executes a <c>MERGE</c> statement that matches existing rows by identifier and updates
-        /// them; rows with no match in the table are left untouched, and no new rows are inserted.
+        /// Each round trip executes an <c>UPDATE</c> statement that matches existing rows by identifier; rows with no match in
+        /// the table are left untouched, and no new rows are inserted.
+        /// <para>
+        /// The rows are sent as one array per column (ODP.NET's array binding), and Oracle executes the statement once for each,
+        /// in order: with the same key twice, the last entity wins.
+        /// When a row fails, the exception is <c>ORA-24381</c>, the error of each row that failed is in
+        /// <see cref="OracleException.Errors"/>, and no row of that round trip is written, also when
+        /// <paramref name="transaction"/> is provided.
+        /// </para>
         /// <para>
         /// This automatically ensures the database's metadata for <typeparamref name="TEntity"/> is loaded
         /// on <paramref name="connection"/> before building any commands, so, unlike
@@ -1084,10 +1089,11 @@ namespace Forget.Oracle.Extensions
         /// is included in the generated <c>INSERT</c>, including the identifier property
         /// unless it is itself database-generated.
         /// <para>
-        /// This automatically ensures the database's metadata for <typeparamref name="TEntity"/> is loaded
-        /// on <paramref name="connection"/> before building any commands, so, unlike
-        /// <see cref="InsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/>, calling
-        /// <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c> first is not required.
+        /// The rows are sent as one array per column (ODP.NET's array binding), and Oracle executes the statement once for each,
+        /// in order: a row that refers to another one of the same call must come after it.
+        /// When a row fails, the exception is <c>ORA-24381</c>, the error of each row that failed is in
+        /// <see cref="OracleException.Errors"/>, and no row of that round trip is written, also when
+        /// <paramref name="transaction"/> is provided.
         /// </para>
         /// <para>
         /// When no <paramref name="transaction"/> is provided, this method begins one, commits it on success, and
@@ -1115,7 +1121,6 @@ namespace Forget.Oracle.Extensions
         public static int InsertRange<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500, OracleTransaction? transaction = null, int? commandTimeout = null) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            DbExecutionStrategy.Instance.LoadDbCacheImplAsync<TEntity>(connection, true, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
             return DbExecutionStrategy.Instance.InsertRangeImplAsync(connection, true, entities, populateIds, batchSize, 0, transaction, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
         }
 
@@ -1283,6 +1288,13 @@ namespace Forget.Oracle.Extensions
         /// <c>INSERT</c> that runs only if no row was updated.
         /// </para>
         /// <para>
+        /// Unless <paramref name="populateIds"/> is <see langword="true"/>, the rows are sent as one array per column (ODP.NET's
+        /// array binding), and Oracle executes the statement once for each, in order: with the same key twice, the last entity wins.
+        /// When a row fails, the exception is <c>ORA-24381</c>, the error of each row that failed is in
+        /// <see cref="OracleException.Errors"/>, and no row of that round trip is written, also when
+        /// <paramref name="transaction"/> is provided.
+        /// </para>
+        /// <para>
         /// This automatically ensures the database's metadata for <typeparamref name="TEntity"/> is loaded
         /// on <paramref name="connection"/> before building any commands, so, unlike
         /// <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/>, calling
@@ -1305,7 +1317,7 @@ namespace Forget.Oracle.Extensions
         /// <para>
         /// Neither statement is atomic against a concurrent insert of the same key. When two sessions upsert a key
         /// that does not exist yet, both find no row to update, and the second insert fails with <c>ORA-00001</c>
-        /// (unique constraint violated). Overlapping keys can also make a session the victim of a deadlock
+        /// (unique constraint violated), reported as described above. Overlapping keys can also make a session the victim of a deadlock
         /// (<c>ORA-00060</c>). Forget does not retry: handle these errors and call again, and the other session's rows
         /// are updated. When this method owns the transaction, a failed call applies none of its rows.
         /// </para>
@@ -1321,7 +1333,10 @@ namespace Forget.Oracle.Extensions
         public static int UpsertRange<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500, OracleTransaction? transaction = null, int? commandTimeout = null) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            DbExecutionStrategy.Instance.LoadDbCacheImplAsync<TEntity>(connection, true, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
+
+            if (!populateIds)
+                DbExecutionStrategy.Instance.LoadDbCacheImplAsync<TEntity>(connection, true, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
+
             return DbExecutionStrategy.Instance.UpsertRangeImplAsync(connection, true, entities, populateIds, batchSize, 0, transaction, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
         }
 

@@ -6,10 +6,9 @@ namespace Forget.Tests.Oracle
     /// operation (there is no native <c>ON CONFLICT</c>/<c>ON DUPLICATE KEY</c> equivalent), <c>SELECT ... FROM
     /// DUAL</c> wherever a real table isn't otherwise on the FROM clause, <c>TO_CHAR(..., 'TM', 'NLS_NUMERIC_...')</c>
     /// for <c>Avg</c> so the result isn't locale-formatted, no trailing <c>;</c> (Oracle's terminator is just a
-    /// newline; a driver-supplied trailing semicolon breaks ODP.NET), and the PL/SQL block
-    /// <see cref="GetColumns_EmitsPlSqlBlockThatDiscoversColumnCastExpressions"/> uses to discover, at runtime, the
-    /// exact <c>CAST</c>/<c>TO_x</c> expression each column needs, which is the mechanism behind the multi-row insert
-    /// discussed for this provider.
+    /// newline; a driver-supplied trailing semicolon breaks ODP.NET), and the query
+    /// <see cref="GetColumns_ReadsTheTypeOfEachColumnFromTheDictionary"/> locks, which gives <c>UpdateRange</c> and
+    /// <c>UpsertRange</c> the type to convert each value to.
     /// <para>
     /// Placeholder positions are filled with distinct marker tokens rather than realistic SQL fragments: these
     /// tests lock where a builder places its placeholders and what literal text surrounds them, not what a real
@@ -26,245 +25,25 @@ namespace Forget.Tests.Oracle
         }
 
         [Fact]
-        public void GetColumns_EmitsPlSqlBlockThatDiscoversColumnCastExpressions()
+        public void GetColumns_ReadsTheTypeOfEachColumnFromTheDictionary()
         {
             string sql = _strategy.GetColumnsSqlBuilder<Widget>().Render("<<OWNER>>", "<<TABLE>>");
 
             Assert.Equal(Golden(
-                "DECLARE",
-                "    v_sql VARCHAR2(4000);",
-                "    v_type VARCHAR2(4000);",
-                "    v_ok BOOLEAN;",
-                "    v_json CLOB;",
-                "",
-                "    FUNCTION f_json(p_text VARCHAR2) RETURN VARCHAR2 IS",
-                "        v_char VARCHAR2(1 CHAR);",
-                "        v_text VARCHAR2(32767);",
-                "    BEGIN",
-                "        FOR i IN 1 .. NVL(LENGTH(p_text), 0) LOOP",
-                "            v_char := SUBSTR(p_text, i, 1);",
-                "",
-                "            IF v_char IN ('\"', '\\') THEN",
-                "                v_text := v_text || '\\' || v_char;",
-                "            ELSIF ASCII(v_char) < 32 THEN",
-                "                v_text := v_text || '\\u' || TO_CHAR(ASCII(v_char), 'FM0XXX');",
-                "            ELSE",
-                "                v_text := v_text || v_char;",
-                "            END IF;",
-                "        END LOOP;",
-                "",
-                "        RETURN v_text;",
-                "    END;",
-                "BEGIN",
-                "    v_json := '[';",
-                "",
-                "    FOR c IN (",
-                "        SELECT",
-                "            \"COLUMN_NAME\",",
-                "            \"DATA_TYPE\",",
-                "            \"DATA_LENGTH\",",
-                "            \"DATA_PRECISION\",",
-                "            \"DATA_SCALE\",",
-                "            \"CHAR_LENGTH\",",
-                "            \"CHAR_USED\"",
-                "        FROM",
-                "            \"ALL_TAB_COLUMNS\"",
-                "        WHERE",
-                "            \"OWNER\" = NVL(<<OWNER>>, SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA'))",
-                "            AND \"TABLE_NAME\" = <<TABLE>>",
-                "    )",
-                "    LOOP",
-                "        v_ok := FALSE;",
-                "",
-                "        IF NOT v_ok THEN",
-                "            BEGIN",
-                "                v_type := c.\"DATA_TYPE\";",
-                "",
-                "                IF c.\"DATA_PRECISION\" IS NOT NULL AND c.\"DATA_SCALE\" IS NOT NULL THEN",
-                "                    v_type := v_type || '(' || c.\"DATA_PRECISION\" || ',' || c.\"DATA_SCALE\" || ')';",
-                "                    v_sql := 'SELECT ''X'' FROM DUAL WHERE CAST(NULL AS ' || v_type || ') IS NULL';",
-                "",
-                "                    DECLARE",
-                "                        v_dummy VARCHAR2(1);",
-                "                    BEGIN",
-                "                        EXECUTE IMMEDIATE v_sql INTO v_dummy;",
-                "                    END;",
-                "",
-                "                    v_type := 'CAST({} AS ' || v_type || ')';",
-                "                    v_ok := TRUE;",
-                "                END IF;",
-                "",
-                "            EXCEPTION",
-                "                WHEN OTHERS THEN",
-                "                    NULL;",
-                "            END;",
-                "        END IF;",
-                "",
-                "        IF NOT v_ok THEN",
-                "            BEGIN",
-                "                v_type := c.\"DATA_TYPE\";",
-                "",
-                "                IF c.\"DATA_PRECISION\" IS NOT NULL THEN",
-                "                    v_type := v_type || '(' || c.\"DATA_PRECISION\" || ')';",
-                "                    v_sql := 'SELECT ''X'' FROM DUAL WHERE CAST(NULL AS ' || v_type || ') IS NULL';",
-                "",
-                "                    DECLARE",
-                "                        v_dummy VARCHAR2(1);",
-                "                    BEGIN",
-                "                        EXECUTE IMMEDIATE v_sql INTO v_dummy;",
-                "                    END;",
-                "",
-                "                    v_type := 'CAST({} AS ' || v_type || ')';",
-                "                    v_ok := TRUE;",
-                "                END IF;",
-                "",
-                "            EXCEPTION",
-                "                WHEN OTHERS THEN",
-                "                    NULL;",
-                "            END;",
-                "        END IF;",
-                "",
-                "        IF NOT v_ok THEN",
-                "            BEGIN",
-                "                v_type := c.\"DATA_TYPE\";",
-                "",
-                "                IF c.\"DATA_TYPE\" = 'NUMBER' AND c.\"DATA_SCALE\" IS NOT NULL THEN",
-                "                    v_type := v_type || '(38,' || c.\"DATA_SCALE\" || ')';",
-                "                    v_sql := 'SELECT ''X'' FROM DUAL WHERE CAST(NULL AS ' || v_type || ') IS NULL';",
-                "",
-                "                    DECLARE",
-                "                        v_dummy VARCHAR2(1);",
-                "                    BEGIN",
-                "                        EXECUTE IMMEDIATE v_sql INTO v_dummy;",
-                "                    END;",
-                "",
-                "                    v_type := 'CAST({} AS ' || v_type || ')';",
-                "                    v_ok := TRUE;",
-                "                END IF;",
-                "",
-                "            EXCEPTION",
-                "                WHEN OTHERS THEN",
-                "                    NULL;",
-                "            END;",
-                "        END IF;",
-                "",
-                "        IF NOT v_ok THEN",
-                "            BEGIN",
-                "                v_type := c.\"DATA_TYPE\";",
-                "",
-                "                IF c.\"DATA_TYPE\" IN ('CHAR', 'NCHAR') AND c.\"CHAR_LENGTH\" IS NOT NULL THEN",
-                "                    v_type := v_type || '(' || c.\"CHAR_LENGTH\" ||",
-                "                        CASE",
-                "                            WHEN c.\"DATA_TYPE\" <> 'CHAR' THEN ''",
-                "                            WHEN c.\"CHAR_USED\" = 'C' THEN ' CHAR'",
-                "                            ELSE ' BYTE'",
-                "                        END || ')';",
-                "                    v_sql := 'SELECT ''X'' FROM DUAL WHERE CAST(NULL AS ' || v_type || ') IS NULL';",
-                "",
-                "                    DECLARE",
-                "                        v_dummy VARCHAR2(1);",
-                "                    BEGIN",
-                "                        EXECUTE IMMEDIATE v_sql INTO v_dummy;",
-                "                    END;",
-                "",
-                "                    v_type := 'CAST({} AS ' || v_type || ')';",
-                "                    v_ok := TRUE;",
-                "                END IF;",
-                "",
-                "            EXCEPTION",
-                "                WHEN OTHERS THEN",
-                "                    NULL;",
-                "            END;",
-                "        END IF;",
-                "",
-                "        IF NOT v_ok THEN",
-                "            BEGIN",
-                "                v_type := c.\"DATA_TYPE\";",
-                "",
-                "                IF c.\"DATA_TYPE\" IN ('VARCHAR2', 'NVARCHAR2', 'RAW') AND c.\"DATA_LENGTH\" IS NOT NULL THEN",
-                "                    v_type := v_type || '(' || c.\"DATA_LENGTH\" || ')';",
-                "                    v_sql := 'SELECT ''X'' FROM DUAL WHERE CAST(NULL AS ' || v_type || ') IS NULL';",
-                "",
-                "                    DECLARE",
-                "                        v_dummy VARCHAR2(1);",
-                "                    BEGIN",
-                "                        EXECUTE IMMEDIATE v_sql INTO v_dummy;",
-                "                    END;",
-                "",
-                "                    v_type := 'CAST({} AS ' || v_type || ')';",
-                "                    v_ok := TRUE;",
-                "                END IF;",
-                "",
-                "            EXCEPTION",
-                "                WHEN OTHERS THEN",
-                "                    NULL;",
-                "            END;",
-                "        END IF;",
-                "",
-                "        IF NOT v_ok THEN",
-                "            BEGIN",
-                "                v_type := c.\"DATA_TYPE\";",
-                "",
-                "                IF 1 = 1 THEN",
-                "                    v_type := v_type;",
-                "                    v_sql := 'SELECT ''X'' FROM DUAL WHERE CAST(NULL AS ' || v_type || ') IS NULL';",
-                "",
-                "                    DECLARE",
-                "                        v_dummy VARCHAR2(1);",
-                "                    BEGIN",
-                "                        EXECUTE IMMEDIATE v_sql INTO v_dummy;",
-                "                    END;",
-                "",
-                "                    v_type := 'CAST({} AS ' || v_type || ')';",
-                "                    v_ok := TRUE;",
-                "                END IF;",
-                "",
-                "            EXCEPTION",
-                "                WHEN OTHERS THEN",
-                "                    NULL;",
-                "            END;",
-                "        END IF;",
-                "",
-                "        IF NOT v_ok THEN",
-                "            BEGIN",
-                "                v_type := c.\"DATA_TYPE\";",
-                "",
-                "                IF 1 = 1 THEN",
-                "                    v_type := v_type;",
-                "                    v_sql := 'SELECT ''X'' FROM DUAL WHERE TO_' || v_type || '(NULL) IS NULL';",
-                "",
-                "                    DECLARE",
-                "                        v_dummy VARCHAR2(1);",
-                "                    BEGIN",
-                "                        EXECUTE IMMEDIATE v_sql INTO v_dummy;",
-                "                    END;",
-                "",
-                "                    v_type := 'TO_' || v_type || '({})';",
-                "                    v_ok := TRUE;",
-                "                END IF;",
-                "",
-                "            EXCEPTION",
-                "                WHEN OTHERS THEN",
-                "                    NULL;",
-                "            END;",
-                "        END IF;",
-                "",
-                "        IF DBMS_LOB.GETLENGTH(v_json) > 1 THEN",
-                "            v_json := v_json || ',';",
-                "        END IF;",
-                "",
-                "        v_json := v_json ||",
-                "            '{' ||",
-                "                '\"Name\": \"' || f_json(c.\"COLUMN_NAME\") || '\",' ||",
-                "                '\"DataType\": \"' || f_json(c.\"DATA_TYPE\") || '\",' ||",
-                "                '\"CastExpression\": ' || CASE WHEN v_ok THEN '\"' || f_json(v_type) || '\"' ELSE 'null' END || ',' ||",
-                "                '\"IsCastable\": ' || CASE WHEN v_ok THEN 'true' ELSE 'false' END ||",
-                "            '}';",
-                "    END LOOP;",
-                "",
-                "    v_json := v_json || ']';",
-                "    :result := v_json;",
-                "END;"), sql);
+                "SELECT",
+                "    \"COLUMN_NAME\" AS \"Name\",",
+                "    CASE",
+                "        WHEN \"DATA_TYPE\" = 'CHAR' THEN 'CHAR(' || \"CHAR_LENGTH\" || DECODE(\"CHAR_USED\", 'C', ' CHAR', ' BYTE') || ')'",
+                "        WHEN \"DATA_TYPE\" = 'FLOAT' THEN 'FLOAT(' || \"DATA_PRECISION\" || ')'",
+                "        WHEN \"DATA_TYPE\" = 'NCHAR' THEN 'NCHAR(' || \"CHAR_LENGTH\" || ')'",
+                "        WHEN \"DATA_TYPE\" = 'NUMBER' AND \"DATA_SCALE\" IS NOT NULL THEN 'NUMBER(' || NVL(\"DATA_PRECISION\", 38) || ',' || \"DATA_SCALE\" || ')'",
+                "        ELSE \"DATA_TYPE\"",
+                "    END AS \"DataType\"",
+                "FROM",
+                "    \"ALL_TAB_COLUMNS\"",
+                "WHERE",
+                "    \"OWNER\" = NVL(<<OWNER>>, SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA'))",
+                "    AND \"TABLE_NAME\" = <<TABLE>>"), sql);
         }
 
         [Fact]
@@ -484,45 +263,30 @@ namespace Forget.Tests.Oracle
         }
 
         [Fact]
-        public void UpdateRange_UsesMergeWithoutNullSafeMatchOnPlainKey()
+        public void UpdateRange_IsTheUpdateOfOneRow()
         {
-            string sql = _strategy.UpdateRangeSqlBuilder<Widget>().Render("<<ROWS>>");
+            string sql = _strategy.UpdateRangeSqlBuilder<Widget>().Render("<<SET>>");
 
-            Assert.Equal(Golden(
-                "MERGE INTO \"dbo\".\"Widget\" \"TARGET\"",
-                "USING (",
-                "<<ROWS>>",
-                ") \"SOURCE\"",
-                "ON (",
-                "    \"TARGET\".\"Id\" = \"SOURCE\".\"Id\"",
-                ")",
-                "WHEN MATCHED THEN",
-                "    UPDATE SET",
-                "        \"TARGET\".\"Name\" = \"SOURCE\".\"Name\",",
-                "        \"TARGET\".\"Nickname\" = \"SOURCE\".\"Nickname\",",
-                "        \"TARGET\".\"Quantity\" = \"SOURCE\".\"Quantity\",",
-                "        \"TARGET\".\"IsActive\" = \"SOURCE\".\"IsActive\",",
-                "        \"TARGET\".\"Price\" = \"SOURCE\".\"Price\""), sql);
+            Assert.Equal(_strategy.UpdateSqlBuilder<Widget>().Render("<<SET>>"), sql);
         }
 
         [Fact]
-        public void InsertRange_HasNoValuesKeywordOfItsOwn()
+        public void InsertRange_IsTheInsertOfOneRow()
         {
-            // Unlike the other three providers, Oracle has no multi-row VALUES(...),(...) before 23ai: the row batch
-            // placeholder stands in for a whole "SELECT ... FROM DUAL UNION ALL ..." block built elsewhere
-            // (Forget.Oracle.Strategies.DbCommandStrategy.BuildUpsertRangeCommands), not a VALUES clause.
-            string sql = _strategy.InsertRangeSqlBuilder<Widget>().Render("<<ROWS>>");
+            // The rows travel as arrays, one per column, and Oracle runs the statement once for each of them.
+            string sql = _strategy.InsertRangeSqlBuilder<Widget>().Render("<<VALUES>>");
 
-            Assert.Equal(Golden(
-                "INSERT INTO \"dbo\".\"Widget\" (",
-                "    \"Id\",",
-                "    \"Name\",",
-                "    \"Nickname\",",
-                "    \"Quantity\",",
-                "    \"IsActive\",",
-                "    \"Price\"",
-                ")",
-                "<<ROWS>>"), sql);
+            Assert.Equal(_strategy.InsertSqlBuilder<Widget>().Render("<<VALUES>>"), sql);
+        }
+
+        [Fact]
+        public void InsertRange_WithAGeneratedKey_ReturnsItOnlyWhenAsked()
+        {
+            string sql = _strategy.InsertRangeSqlBuilder<UpsertProduct>().Render("<<VALUES>>");
+
+            Assert.DoesNotContain("RETURNING", sql);
+            Assert.Equal(_strategy.InsertSqlBuilder<UpsertProduct>().Render("<<VALUES>>"), _strategy.GeneratedIdInsertSqlBuilder<UpsertProduct>().Render("<<VALUES>>"));
+            Assert.Equal(sql.TrimEnd() + Environment.NewLine + "RETURNING \"Id\" INTO :p_0" + Environment.NewLine, _strategy.GeneratedIdInsertSqlBuilder<UpsertProduct>().Render("<<VALUES>>"));
         }
 
         [Fact]
@@ -537,45 +301,12 @@ namespace Forget.Tests.Oracle
         }
 
         [Fact]
-        public void UpsertRange_UsesMergeFromRowsWithNullSafeMatch()
+        public void UpsertRange_IsTheMergeOfOneRow_EvenWithAGeneratedKey()
         {
-            string sql = _strategy.UpsertRangeSqlBuilder<Widget>().Render("<<ROWS>>");
+            string sql = _strategy.UpsertRangeSqlBuilder<Widget>().Render("<<VALUES>>");
 
-            Assert.Equal(Golden(
-                "MERGE INTO \"dbo\".\"Widget\" \"TARGET\"",
-                "USING (",
-                "<<ROWS>>",
-                ") \"SOURCE\"",
-                "ON (",
-                "    (",
-                "        \"TARGET\".\"Id\" = \"SOURCE\".\"Id\"",
-                "        OR (\"TARGET\".\"Id\" IS NULL AND \"SOURCE\".\"Id\" IS NULL)",
-                "    )",
-                ")",
-                "WHEN MATCHED THEN",
-                "    UPDATE SET",
-                "        \"TARGET\".\"Name\" = \"SOURCE\".\"Name\",",
-                "        \"TARGET\".\"Nickname\" = \"SOURCE\".\"Nickname\",",
-                "        \"TARGET\".\"Quantity\" = \"SOURCE\".\"Quantity\",",
-                "        \"TARGET\".\"IsActive\" = \"SOURCE\".\"IsActive\",",
-                "        \"TARGET\".\"Price\" = \"SOURCE\".\"Price\"",
-                "WHEN NOT MATCHED THEN",
-                "    INSERT (",
-                "        \"Id\",",
-                "        \"Name\",",
-                "        \"Nickname\",",
-                "        \"Quantity\",",
-                "        \"IsActive\",",
-                "        \"Price\"",
-                "    )",
-                "    VALUES (",
-                "        \"SOURCE\".\"Id\",",
-                "        \"SOURCE\".\"Name\",",
-                "        \"SOURCE\".\"Nickname\",",
-                "        \"SOURCE\".\"Quantity\",",
-                "        \"SOURCE\".\"IsActive\",",
-                "        \"SOURCE\".\"Price\"",
-                "    )"), sql);
+            Assert.Equal(_strategy.UpsertSqlBuilder<Widget>().Render("<<VALUES>>"), sql);
+            Assert.StartsWith("MERGE INTO \"dbo\".\"UpsertProduct\"", _strategy.UpsertRangeSqlBuilder<UpsertProduct>().Render("<<VALUES>>"));
         }
 
         [Fact]

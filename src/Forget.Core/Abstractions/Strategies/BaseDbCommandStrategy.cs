@@ -151,10 +151,10 @@ namespace Forget.Core.Abstractions.Strategies
             ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
 
             DynamicParameters parameters = new();
-            string idParameterName = idProperty.Name;
+            string idParameterName = SqlDialectStrategy.GetParameterName(idProperty.Name);
 
-            string clause = $"{SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idParameterName])} = {SqlDialectStrategy.RenderParameter(idParameterName)}";
-            parameters.Add(idParameterName, propertyGettersByPropertyName[idParameterName](entity));
+            string clause = $"{SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idProperty.Name])} = {SqlDialectStrategy.RenderParameter(idParameterName)}";
+            parameters.Add(idParameterName, propertyGettersByPropertyName[idProperty.Name](entity));
 
             return BuildUpdateCommand<TEntity>(updateProperties, x => propertyGettersByPropertyName[x](entity), clause, parameters);
         }
@@ -199,10 +199,10 @@ namespace Forget.Core.Abstractions.Strategies
             ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
 
             DynamicParameters parameters = new();
-            string idParameterName = idProperty.Name;
+            string idParameterName = SqlDialectStrategy.GetParameterName(idProperty.Name);
 
-            string clause = $"{SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idParameterName])} = {SqlDialectStrategy.RenderParameter(idParameterName)}";
-            parameters.Add(idParameterName, propertyGettersByPropertyName[idParameterName](entity));
+            string clause = $"{SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idProperty.Name])} = {SqlDialectStrategy.RenderParameter(idParameterName)}";
+            parameters.Add(idParameterName, propertyGettersByPropertyName[idProperty.Name](entity));
 
             return BuildDeleteCommand<TEntity>(clause, parameters);
         }
@@ -281,7 +281,7 @@ namespace Forget.Core.Abstractions.Strategies
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
             SqlTemplate insertRangeSql = SqlBuilderCache<TEntity, TStrategy>.InsertRangeSql;
 
-            return BuildRangeCommands(entityArray.Length, batchSize, chunkSize, (batchStart, start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, chunkSize, (batchBuffer, batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
@@ -293,7 +293,7 @@ namespace Forget.Core.Abstractions.Strategies
                     sqlBuffer.AppendSeparator(j, end, false);
                 }
 
-                return insertRangeSql.Render(sqlBuffer);
+                insertRangeSql.RenderTo(batchBuffer, sqlBuffer);
             }, Environment.NewLine, string.Empty);
         }
 

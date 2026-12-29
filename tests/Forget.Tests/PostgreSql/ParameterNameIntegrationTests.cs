@@ -48,11 +48,10 @@ namespace Forget.Tests.PostgreSql
         {
             ParameterNameRow[] rows = RowsFrom(100, "insert");
 
-            Assert.Equal(Rows * 3, _fixture.Connection.InsertRangeCommands(rows).Single().Parameters!.ParameterNames.Count());
-
             await _fixture.Connection.InsertRangeAsync(rows, cancellationToken: Ct);
 
             await AssertStoredAsync(rows);
+            Assert.Equal(["Id", "Address", "Address2"], _fixture.Connection.InsertRangeCommands(rows).Single().Parameters!.ParameterNames);
         }
 
         [Fact]

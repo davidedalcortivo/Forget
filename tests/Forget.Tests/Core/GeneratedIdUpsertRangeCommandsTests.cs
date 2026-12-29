@@ -1,3 +1,4 @@
+using Forget.Core.Caching;
 using Forget.Core.Models;
 using Forget.MySql.Extensions;
 using Forget.Oracle.Extensions;
@@ -357,19 +358,38 @@ namespace Forget.Tests.Core
             Assert.All([_mySql.UpsertRangeCommands(products, true, 10), _oracle.UpsertRangeCommands(products, true, 10), _postgreSql.UpsertRangeCommands(products, true, 10), _sqlServer.UpsertRangeCommands(products, true, 10)], x =>
             {
                 Assert.Equal(3, x.Count);
-                Assert.Single(x.Select(y => y.Sql).Distinct());
+                Assert.All(x, y => Assert.Same(x[0].Sql, y.Sql));
                 Assert.Equal(["sku 0", "sku 10", "sku 20"], x.Select(y => y.Parameters!.Get<string>("Sku_0")));
+            });
+        }
+
+        [Fact]
+        public void ACommandWithOtherStatements_HasItsOwnSql()
+        {
+            Order[] orders = [.. new[] { 5, 0, 6, 0, 0, 7, 8, 0 }.Select(x => new Order { Number = x })];
+
+            Assert.All<Func<Order[], IReadOnlyList<DbCommandInfo>>>([x => _mySql.UpsertRangeCommands(x, true, 2), x => _postgreSql.UpsertRangeCommands(x, true, 2)], x =>
+            {
+                IReadOnlyList<DbCommandInfo> commands = x(orders);
+
+                Assert.Equal(orders.Chunk(2).Select(y => Assert.Single(x(y)).Sql), commands.Select(y => y.Sql));
+                Assert.Same(commands[0].Sql, commands[1].Sql);
+                Assert.NotEqual(commands[1].Sql, commands[2].Sql);
+                Assert.Equal(commands[0].Sql, commands[3].Sql);
             });
         }
 
         [Fact]
         public void WithoutPopulateIds_TheCommandsAreTheUsualOnes()
         {
+            using NpgsqlConnection postgreSql = new("Host=db1;Database=Upserts;Username=u;Password=p");
             Product[] products = NewProducts(2);
+
+            DbColumnInfoCache<Product>.Add(Forget.PostgreSql.Strategies.SqlDialectStrategy.Instance.GetConnectionId(postgreSql), EntityInfoCache<Product>.ColumnNamesByPropertyName.Values.ToDictionary(x => x, x => new DbColumnInfo { Name = x, DataType = "text", IsScalar = true }));
 
             Assert.DoesNotContain("LAST_INSERT_ID", Assert.Single(_mySql.UpsertRangeCommands(products)).Sql);
             Assert.DoesNotContain("LAST_INSERT_ID", Assert.Single(_mySql.UpsertRangeCommands([new Order { Number = 5 }])).Sql);
-            Assert.DoesNotContain("RETURNING", Assert.Single(_postgreSql.UpsertRangeCommands(products)).Sql);
+            Assert.DoesNotContain("RETURNING", Assert.Single(postgreSql.UpsertRangeCommands(products)).Sql);
             Assert.DoesNotContain("OUTPUT", Assert.Single(_sqlServer.UpsertRangeCommands(products)).Sql);
         }
 

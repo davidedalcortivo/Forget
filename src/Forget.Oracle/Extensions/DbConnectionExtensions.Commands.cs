@@ -969,9 +969,12 @@ namespace Forget.Oracle.Extensions
         /// <paramref name="batchSize"/> entities.
         /// </returns>
         /// <remarks>
-        /// Each generated command is a <c>MERGE</c> statement that matches existing rows by identifier and updates
-        /// them; it has no <c>WHEN NOT MATCHED</c> clause, so rows with no match in the table are left untouched
-        /// and no new rows are inserted.
+        /// Each generated command is an <c>UPDATE</c> statement that matches existing rows by identifier; rows with no match in
+        /// the table are left untouched, and no new rows are inserted.
+        /// <para>
+        /// The parameters of each command hold one array per column (ODP.NET's array binding), so Oracle executes the statement once
+        /// for each row. When a row fails, the other ones can stay written until the transaction is rolled back.
+        /// </para>
         /// <para>
         /// Building these commands requires the database's metadata for <typeparamref name="TEntity"/> to
         /// already be loaded on <paramref name="connection"/>. Call <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c>
@@ -1015,17 +1018,15 @@ namespace Forget.Oracle.Extensions
         /// is included in the generated <c>INSERT</c>, including the identifier property
         /// unless it is itself database-generated.
         /// <para>
-        /// Building these commands requires the database's metadata for <typeparamref name="TEntity"/> to
-        /// already be loaded on <paramref name="connection"/>. Call <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c>
-        /// first; the corresponding <c>InsertRange</c>/<c>InsertRangeAsync</c> execution methods do this
-        /// automatically and do not have this requirement.
+        /// The parameters of each command hold one array per column (ODP.NET's array binding), so Oracle executes the statement once
+        /// for each row. When a row fails, the other ones can stay written until the transaction is rolled back. When
+        /// <paramref name="populateIds"/> is <see langword="true"/>, the keys are in the array of the output parameter <c>p_0</c>.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
         /// <exception cref="InvalidOperationException">
-        /// The metadata for <typeparamref name="TEntity"/> has not been loaded on <paramref name="connection"/>, or
         /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
         /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
         /// </exception>
@@ -1165,7 +1166,8 @@ namespace Forget.Oracle.Extensions
         /// none are marked), treating two <see langword="null"/> values in a key property as equal. On a match,
         /// every property is updated except the identifier, any database-generated property, and the key
         /// properties themselves; otherwise, a new row is inserted using every property that is not
-        /// database-generated.
+        /// database-generated. The parameters hold one array per column (ODP.NET's array binding), so Oracle executes the
+        /// statement once for each row. When a row fails, the other ones can stay written until the transaction is rolled back.
         /// </para>
         /// <para>
         /// When <paramref name="populateIds"/> is <see langword="true"/>, each command is a PL/SQL block instead of a
@@ -1174,10 +1176,10 @@ namespace Forget.Oracle.Extensions
         /// <c>p_0_0</c>, <c>p_0_1</c> and so on, and the number of rows in the output parameter <c>p_1</c>.
         /// </para>
         /// <para>
-        /// Building these commands requires the database's metadata for <typeparamref name="TEntity"/> to
-        /// already be loaded on <paramref name="connection"/>. Call <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c>
-        /// first; the corresponding <c>UpsertRange</c>/<c>UpsertRangeAsync</c> execution methods do this
-        /// automatically and do not have this requirement.
+        /// Unless <paramref name="populateIds"/> is <see langword="true"/>, building these commands requires the database's
+        /// metadata for <typeparamref name="TEntity"/> to already be loaded on <paramref name="connection"/>. Call
+        /// <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c> first; the corresponding <c>UpsertRange</c>/<c>UpsertRangeAsync</c>
+        /// execution methods do this automatically and do not have this requirement.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">

@@ -29,7 +29,7 @@ namespace Forget.Tests.Core
         private static void AssertSameSql(IReadOnlyList<DbCommandInfo> commands, int count)
         {
             Assert.Equal(count, commands.Count);
-            Assert.Single(commands.Select(x => x.Sql).Distinct());
+            Assert.All(commands, x => Assert.Same(commands[0].Sql, x.Sql));
             Assert.All(commands, x => Assert.Equal(commands[0].Parameters!.ParameterNames, x.Parameters!.ParameterNames));
         }
 
@@ -41,8 +41,6 @@ namespace Forget.Tests.Core
             AssertSameSql(_mySql.UpdateRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_mySql.InsertRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_mySql.UpsertRangeCommands(widgets, batchSize: 10), 3);
-            AssertSameSql(_postgreSql.InsertRangeCommands(widgets, batchSize: 10), 3);
-            AssertSameSql(_postgreSql.UpsertRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_sqlServer.UpdateRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_sqlServer.InsertRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_sqlServer.UpsertRangeCommands(widgets, batchSize: 10), 3);
@@ -54,15 +52,17 @@ namespace Forget.Tests.Core
             using OracleConnection oracle = new("User Id=NAMES;Password=p;Data Source=db1:1521/XEPDB1");
             using NpgsqlConnection postgreSql = new("Host=db1;Database=Names;Username=u;Password=p");
             Widget[] widgets = [.. Enumerable.Range(1, 30).Select(NewWidget)];
-            DbColumnInfo[] columns = [.. typeof(Widget).GetProperties().Select(x => new DbColumnInfo { Name = x.Name, IsCastable = false })];
+            Dictionary<string, DbColumnInfo> columns = typeof(Widget).GetProperties().ToDictionary(x => x.Name, x => new DbColumnInfo { Name = x.Name, DataType = "text", IsScalar = true });
 
-            DbColumnInfoCache<Widget>.Add(Forget.Oracle.Strategies.SqlDialectStrategy.Instance.GetConnectionId(oracle), columns.ToDictionary(x => x.Name));
+            DbColumnInfoCache<Widget>.Add(Forget.Oracle.Strategies.SqlDialectStrategy.Instance.GetConnectionId(oracle), columns);
             DbColumnInfoCache<Widget>.Add(Forget.PostgreSql.Strategies.SqlDialectStrategy.Instance.GetConnectionId(postgreSql), columns);
 
             AssertSameSql(oracle.UpdateRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(oracle.InsertRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(oracle.UpsertRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(postgreSql.UpdateRangeCommands(widgets, batchSize: 10), 3);
+            AssertSameSql(postgreSql.InsertRangeCommands(widgets, batchSize: 10), 3);
+            AssertSameSql(postgreSql.UpsertRangeCommands(widgets, batchSize: 10), 3);
         }
 
         [Fact]
@@ -78,6 +78,19 @@ namespace Forget.Tests.Core
             AssertSameSql(_postgreSql.DeleteRangeCommands<Widget, int>(ids, batchSize: 10), 3);
             AssertSameSql(_sqlServer.GetByIdRangeCommands<Widget, int>(ids, batchSize: 10), 3);
             AssertSameSql(_sqlServer.DeleteRangeCommands<Widget, int>(ids, batchSize: 10), 3);
+        }
+
+        [Fact]
+        public void ACommandWithFewerRows_HasItsOwnSql()
+        {
+            Widget[] widgets = [.. Enumerable.Range(1, 25).Select(NewWidget)];
+
+            Assert.All<Func<Widget[], IReadOnlyList<DbCommandInfo>>>([
+                x => _mySql.InsertRangeCommands(x, batchSize: 10),
+                x => _oracle.DeleteRangeCommands(x, batchSize: 10),
+                x => _postgreSql.DeleteRangeCommands(x, batchSize: 10),
+                x => _sqlServer.InsertRangeCommands(x, batchSize: 10)
+            ], x => Assert.Equal(widgets.Chunk(10).Select(y => Assert.Single(x(y)).Sql), x(widgets).Select(y => y.Sql)));
         }
 
         [Fact]

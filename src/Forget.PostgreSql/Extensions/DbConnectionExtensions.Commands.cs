@@ -1010,11 +1010,18 @@ namespace Forget.PostgreSql.Extensions
         /// Every property that is not marked <see cref="NotMappedAttribute"/> or as database-generated
         /// is included in the generated <c>INSERT</c>, including the identifier property
         /// unless it is itself database-generated.
+        /// <para>
+        /// Unless <paramref name="populateIds"/> is <see langword="true"/>, building these commands requires the database's
+        /// metadata for <typeparamref name="TEntity"/> to already be loaded on <paramref name="connection"/>. Call
+        /// <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c> first; the corresponding <c>InsertRange</c>/<c>InsertRangeAsync</c>
+        /// execution methods do this automatically and do not have this requirement.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
         /// <exception cref="InvalidOperationException">
+        /// The metadata for <typeparamref name="TEntity"/> has not been loaded on <paramref name="connection"/>, or
         /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
         /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
         /// </exception>
@@ -1160,15 +1167,22 @@ namespace Forget.PostgreSql.Extensions
         /// <para>
         /// When a property of the key is marked with <c>DatabaseGeneratedOption.Identity</c>, as when no property is marked with
         /// <see cref="UpsertKeyAttribute"/> and the database generates the identifier, and the key of an entity has a value,
-        /// the commands contain for that entity an <c>UPDATE</c> of the row with that key, followed by an <c>INSERT</c> that
-        /// runs only if there is no such row. This is slower than matching on a natural key. An entity whose key has no value
-        /// (zero, empty or <see langword="null"/>) is a new row, and is written with the statement described above.
+        /// the commands contain for the entities like it an <c>UPDATE</c> of the rows with those keys, followed by an
+        /// <c>INSERT</c> of the ones that are not in the table. An entity whose key has no value (zero, empty or
+        /// <see langword="null"/>) is a new row, and is written with the statement described above.
+        /// </para>
+        /// <para>
+        /// Unless <paramref name="populateIds"/> is <see langword="true"/>, building these commands requires the database's
+        /// metadata for <typeparamref name="TEntity"/> to already be loaded on <paramref name="connection"/>. Call
+        /// <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c> first; the corresponding <c>UpsertRange</c>/<c>UpsertRangeAsync</c>
+        /// execution methods do this automatically and do not have this requirement.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
         /// <exception cref="InvalidOperationException">
+        /// The metadata for <typeparamref name="TEntity"/> has not been loaded on <paramref name="connection"/>, or
         /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
         /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
         /// </exception>

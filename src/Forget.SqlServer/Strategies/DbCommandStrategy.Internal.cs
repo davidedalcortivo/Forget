@@ -58,7 +58,7 @@ namespace Forget.SqlServer.Strategies
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
             SqlTemplate insertRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdInsertRangeSql;
 
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchStart, start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchBuffer, batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
@@ -72,14 +72,14 @@ namespace Forget.SqlServer.Strategies
                     sqlBuffer.AppendSeparator(j, end, false);
                 }
 
-                return insertRangeSql.Render(sqlBuffer);
+                insertRangeSql.RenderTo(batchBuffer, sqlBuffer);
             }, string.Empty, string.Empty);
         }
 
-        protected override string RenderGeneratedIdUpsertSql<TEntity>(DynamicParameters parameters, TEntity entity, int row) where TEntity : class
+        protected override void RenderGeneratedIdUpsertSql<TEntity>(StringBuilder sqlBuffer, DynamicParameters parameters, TEntity entity, int row) where TEntity : class
         {
             (StringBuilder updateBuffer, StringBuilder updateKeyBuffer, StringBuilder insertBuffer, _) = RenderUpdateInsertParameters(parameters, entity, $"_{row}", "    ", "        ");
-            return SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdUpsertSql.Render(updateBuffer, row, updateKeyBuffer, row, insertBuffer);
+            SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdUpsertSql.RenderTo(sqlBuffer, updateBuffer, row, updateKeyBuffer, row, insertBuffer);
         }
 
         protected override List<DbCommandInfo> BuildGeneratedIdUpsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize) where TEntity : class
@@ -94,7 +94,7 @@ namespace Forget.SqlServer.Strategies
             ImmutableArray<PropertyInfo> upsertKeyProperties = EntityInfoCache<TEntity>.UpsertKeyProperties;
             SqlTemplate upsertRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdUpsertRangeSql;
 
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchStart, start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, 0, (batchBuffer, batchStart, start, end, parameters) =>
             {
                 StringBuilder rowBuffer = new();
                 StringBuilder keyBuffer = new();
@@ -123,7 +123,7 @@ namespace Forget.SqlServer.Strategies
                     keyBuffer.AppendSeparator(j, end, false);
                 }
 
-                return upsertRangeSql.Render(rowBuffer, rowBuffer, keyBuffer);
+                upsertRangeSql.RenderTo(batchBuffer, rowBuffer, rowBuffer, keyBuffer);
             }, string.Empty, string.Empty);
         }
 
@@ -138,7 +138,7 @@ namespace Forget.SqlServer.Strategies
 
             ImmutableArray<PropertyInfo> properties = EntityInfoCache<TEntity>.Properties;
 
-            return BuildRangeCommands(entityArray.Length, batchSize, chunkSize, (batchStart, start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, chunkSize, (batchBuffer, batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
@@ -150,7 +150,10 @@ namespace Forget.SqlServer.Strategies
                     sqlBuffer.AppendSeparator(j, end, false);
                 }
 
-                return updateOnly ? sqlTemplate.Render(sqlBuffer) : sqlTemplate.Render(sqlBuffer, sqlBuffer);
+                if (updateOnly)
+                    sqlTemplate.RenderTo(batchBuffer, sqlBuffer);
+                else
+                    sqlTemplate.RenderTo(batchBuffer, sqlBuffer, sqlBuffer);
             }, Environment.NewLine, string.Empty);
         }
 

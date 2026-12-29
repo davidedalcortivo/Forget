@@ -6,7 +6,7 @@ namespace Forget.Tests.Oracle
 {
     /// <summary>
     /// An entity maps the columns it declares, not necessarily the whole table. The multi-row statements need the
-    /// column types the discovery block reads from the data dictionary, and that used to require the entity to map
+    /// column types that Forget reads from the data dictionary, and that used to require the entity to map
     /// every column of the table.
     /// </summary>
     [Collection(OracleCollection.Name)]

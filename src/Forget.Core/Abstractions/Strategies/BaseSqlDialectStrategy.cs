@@ -27,6 +27,11 @@ namespace Forget.Core.Abstractions.Strategies
             return schemaName is null ? BuildIdentifier(tableName) : $"{BuildIdentifier(schemaName)}.{BuildIdentifier(tableName)}";
         }
 
+        public virtual string GetParameterName(string name)
+        {
+            return name;
+        }
+
         public virtual string RenderParameter(string name)
         {
             return $"@{name}";

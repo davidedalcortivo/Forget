@@ -274,9 +274,11 @@ namespace Forget.Tests.Oracle
         {
             GeneratedIntRow[] rows = NewRows(1_200);
 
-            Assert.Equal([1_000, 1_000, 400], _fixture.Connection.InsertRangeCommands(rows, populateIds: true).Select(x => x.Parameters!.ParameterNames.Count()));
-            Assert.Equal([2_400], _fixture.Connection.InsertRangeCommands(rows, true, 0).Select(x => x.Parameters!.ParameterNames.Count()));
-            Assert.Equal([1_600, 800], _fixture.Connection.InsertRangeCommands(rows, true, 800).Select(x => x.Parameters!.ParameterNames.Count()));
+            Assert.Equal([500, 500, 200], _fixture.Connection.InsertRangeCommands(rows, populateIds: true).Select(CountRows));
+            Assert.Equal([1_200], _fixture.Connection.InsertRangeCommands(rows, true, 0).Select(CountRows));
+            Assert.Equal([800, 400], _fixture.Connection.InsertRangeCommands(rows, true, 800).Select(CountRows));
+
+            static int CountRows(DbCommandInfo command) => command.Parameters!.Get<IReadOnlyList<object?>>("Name").Count;
         }
 
         [Theory]

@@ -8,7 +8,7 @@ namespace Forget.Tests.Oracle
     /// <summary>
     /// Proves Forget stays compatible with a Dapper <see cref="SqlMapper.TypeHandler{T}"/> instead of mapping
     /// types itself: a custom type (<see cref="OracleToken"/>, stored as <c>RAW(16)</c>) works through single-row
-    /// and multi-row writes (the multi-row path is Forget's own <c>UNION ALL</c>/cast-discovery code), reads,
+    /// and multi-row writes (the multi-row path sends one array per column), reads,
     /// updates, and equality filters, with nothing but the handler Dapper documents for that.
     /// <para>
     /// Not covered on purpose: <c>list.Contains(r.Token)</c>. Dapper's own <c>IN</c> list expansion does not run
@@ -120,8 +120,9 @@ namespace Forget.Tests.Oracle
             _fixture.Connection.UpsertRangeCommands(rows).Single().Parameters!.AddParameters(command);
             OracleParameter[] flags = [.. command.Parameters.Cast<OracleParameter>().Where(x => x.ParameterName.StartsWith("Is", StringComparison.Ordinal))];
 
-            Assert.Equal(80, flags.Length);
-            Assert.Contains(flags, x => x.Value is null or DBNull);
+            Assert.Equal(["IsActive", "IsVisible"], flags.Select(x => x.ParameterName));
+            Assert.All(flags, x => Assert.Equal(40, ((object[])x.Value).Length));
+            Assert.Contains(DBNull.Value, (object[])flags[1].Value);
             Assert.All(flags, x => Assert.Equal(OracleDbType.Int16, x.OracleDbType));
         }
 
