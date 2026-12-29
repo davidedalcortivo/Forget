@@ -18,10 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   they set on each entity the key the database generated for its row, once every row has been written. After an
   `UpsertRange` it is the key of the row that was inserted or updated. The key must be marked with `[DatabaseGenerated]`
   and have a setter. When the database can't give the keys back, the call fails and rolls back its own transaction. It is
-  `false` by default because it usually takes longer. With a local database, inserting 1,000 rows of 8 columns went from
-  about 35 to 115 ms on MySQL, from 22 to 40 on Oracle and from 30 to 65 on PostgreSQL, and took about the same on SQL
-  Server. Upserting 1,000 rows, half of them already in the table, went from about 40 to 230 ms on MySQL, from 45 to 120
-  on Oracle, from 35 to 145 on PostgreSQL and from 45 to 60 on SQL Server. `InsertRangeCommands` and
+  `false` by default because it usually takes longer. With a local database, inserting 1,000 rows of 8 columns takes
+  about 125 ms instead of 30 on MySQL, 25 instead of 18 on Oracle, 45 instead of 14 on PostgreSQL and 46 instead of 33
+  on SQL Server. Upserting 1,000 rows, half of them already in the table, takes about 190 ms instead of 38 on MySQL, 115
+  instead of 23 on Oracle, 65 instead of 19 on PostgreSQL and 79 instead of 32 on SQL Server. `InsertRangeCommands` and
   `UpsertRangeCommands` have the same parameter.
 - Every package now contains a build for .NET 10 next to the one for .NET 8, and NuGet picks the right one. A project
   that targets .NET 8 or .NET 9 uses the .NET 8 build, with the same drivers as before.
@@ -52,8 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   compiles: pass them by name, `InsertRange(products, batchSize: 100)`.
 - On Oracle, `UpdateRange`, `InsertRange` and `UpsertRange` run the statement for one row with one array per column (the
   array binding of ODP.NET), instead of a statement with one parameter for each value. With a local database, 1,000 rows
-  of 8 columns with some nulls and decimals went from about 1,640 to 22 ms with `UpdateRange`, from 1,040 to 22 with
-  `InsertRange` and from 1,630 to 45 with `UpsertRange`. The first insert of 10,000 rows went from 10.7 to 0.3 s. Dapper
+  of 8 columns with some nulls and decimals went from about 1,660 to 16 ms with `UpdateRange`, from 840 to 18 with
+  `InsertRange` and from 1,620 to 23 with `UpsertRange`. The first insert of 10,000 rows went from 10.7 to 0.3 s. Dapper
   still prepares each value, so the types, the type handlers and the nulls work as before. What changes, because Oracle
   now checks the rows one at a time and not all together:
   - When a row can't be written, the call fails with `ORA-24381`, and the errors of the rows, such as `ORA-00001`, are
@@ -68,14 +68,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
     `batchSize` of 1.
   - `UpsertRange` with `populateIds` is still a PL/SQL block with one parameter for each value.
 - On PostgreSQL, `UpdateRange`, `InsertRange` and `UpsertRange` send one array per column too, and the statement reads
-  the rows with `unnest`. In the same test, `UpdateRange` went from about 40 to 19 ms, `InsertRange` from 37 to 29 and
-  `UpsertRange` from 49 to 35. A `string` can now be written to a `jsonb`, `json`, `xml`, `uuid`, `inet` or enum column
+  the rows with `unnest`. In the same test, `UpdateRange` went from about 38 to 26 ms, `InsertRange` from 26 to 14 and
+  `UpsertRange` from 28 to 19. A `string` can now be written to a `jsonb`, `json`, `xml`, `uuid`, `inet` or enum column
   by `InsertRange` and `UpsertRange` too, as `UpdateRange` already did. The type of each array comes from the columns of
   the table, so `InsertRangeCommands` and `UpsertRangeCommands` now need `LoadDbCache` first, as `UpdateRangeCommands`
   did. The other methods load what they need by themselves. An entity with an array column, such as `text[]`, still
   sends one parameter for each value, and so does `populateIds`.
-- On SQL Server, the same test went from about 700 to 35 ms with `UpdateRange`, from 700 to 40 with `InsertRange` and
-  from 870 to 45 with `UpsertRange`. Inserting 10,000 rows for the first time went from 7.2 to 0.4 s. The rows of a
+- On SQL Server, the same test went from about 720 to 34 ms with `UpdateRange`, from 615 to 33 with `InsertRange` and
+  from 890 to 32 with `UpsertRange`. Inserting 10,000 rows for the first time went from 7.2 to 0.4 s. The rows of a
   column now declare the same type and the same length, and the commands of a large write share the same SQL, so it is
   compiled once. A null was sent as text, and SqlClient declares a decimal with the digits of its value and a `byte[]`
   with its length, so almost every call had to be compiled again. The values written are the same.
