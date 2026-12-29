@@ -9,7 +9,7 @@ namespace Forget.SqlServer.Strategies
     {
         protected override object? GetParameters(DbCommandInfo command)
         {
-            return new ConfiguredParameters(command.Parameters, SqlCommandHelper.OmitParameterNames);
+            return new ConfiguredParameters(command.Parameters, CommandHelper.OmitParameterNames);
         }
     }
 }

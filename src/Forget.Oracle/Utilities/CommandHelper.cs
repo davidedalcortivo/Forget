@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Forget.Oracle.Utilities
 {
-    internal static class OracleCommandHelper
+    internal static class CommandHelper
     {
         private const int _maxInlineBytes = 32767;
 

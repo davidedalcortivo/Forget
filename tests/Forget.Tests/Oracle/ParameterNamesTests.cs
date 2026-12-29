@@ -72,7 +72,7 @@ namespace Forget.Tests.Oracle
             command.Parameters.Add(new OracleParameter("A_1", 1));
             command.Parameters.Add(new OracleParameter("A_10", 10));
 
-            OracleCommandHelper.BindByPosition(command);
+            CommandHelper.BindByPosition(command);
 
             Assert.Equal(byPosition, !command.BindByName);
         }

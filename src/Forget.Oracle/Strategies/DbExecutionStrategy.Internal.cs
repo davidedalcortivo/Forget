@@ -14,9 +14,9 @@ namespace Forget.Oracle.Strategies
         {
             return new ConfiguredParameters(command.Parameters, x =>
             {
-                OracleCommandHelper.BindByPosition(x);
-                OracleCommandHelper.BindLongValuesAsLobs(x);
-                OracleCommandHelper.FetchLobsWithRows(x);
+                CommandHelper.BindByPosition(x);
+                CommandHelper.BindLongValuesAsLobs(x);
+                CommandHelper.FetchLobsWithRows(x);
             });
         }
 

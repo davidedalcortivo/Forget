@@ -124,7 +124,7 @@ namespace Forget.Tests.Oracle
                     insert.Parameters.Add(new OracleParameter { ParameterName = "Value_1", OracleDbType = type, Value = value });
                     insert.Parameters.Add(new OracleParameter { ParameterName = "Value_2", Value = DBNull.Value });
 
-                    OracleCommandHelper.AlignParameters(insert);
+                    CommandHelper.AlignParameters(insert);
 
                     Assert.All(insert.Parameters.Cast<OracleParameter>(), x => Assert.Equal(type, x.OracleDbType));
                     Assert.Equal(3, await insert.ExecuteNonQueryAsync(Ct));
@@ -155,7 +155,7 @@ namespace Forget.Tests.Oracle
             command.Parameters.Add(new OracleParameter { ParameterName = "Value_1", OracleDbType = secondType, Value = second });
             command.Parameters.Add(new OracleParameter { ParameterName = "Value_2", Value = DBNull.Value });
 
-            OracleCommandHelper.AlignParameters(command);
+            CommandHelper.AlignParameters(command);
 
             Assert.Equal([firstType, secondType, OracleDbType.Varchar2], command.Parameters.Cast<OracleParameter>().Select(x => x.OracleDbType));
         }
@@ -183,7 +183,7 @@ namespace Forget.Tests.Oracle
                 command.Parameters.Add(new OracleParameter { ParameterName = $"{name}_2", Value = longest });
             }
 
-            OracleCommandHelper.AlignParameters(command);
+            CommandHelper.AlignParameters(command);
 
             foreach (OracleParameter parameter in command.Parameters)
             {
@@ -201,7 +201,7 @@ namespace Forget.Tests.Oracle
             command.Parameters.Add(new OracleParameter { ParameterName = "Text_0", Value = "abcdef", Size = 3 });
             command.Parameters.Add(new OracleParameter { ParameterName = "Text_1", Value = "a" });
 
-            OracleCommandHelper.AlignParameters(command);
+            CommandHelper.AlignParameters(command);
 
             Assert.Equal([3, 0], command.Parameters.Cast<OracleParameter>().Select(x => x.Size));
             Assert.All(command.Parameters.Cast<OracleParameter>(), x => Assert.Equal(ParameterDirection.Input, x.Direction));
@@ -305,7 +305,7 @@ namespace Forget.Tests.Oracle
         public void TheCommand_AsksForTheLobsTogetherWithTheRow()
         {
             using OracleCommand command = new();
-            OracleCommandHelper.FetchLobsWithRows(command);
+            CommandHelper.FetchLobsWithRows(command);
 
             Assert.Equal(-1, command.InitialLOBFetchSize);
         }

@@ -7,7 +7,7 @@ using System.Reflection;
 
 namespace Forget.PostgreSql.Utilities
 {
-    internal static class NpgsqlCommandHelper
+    internal static class CommandHelper
     {
         public static bool TryBindArrays(IDbCommand command, IDbDataParameter[][] columns, IReadOnlyList<PropertyInfo> properties)
         {

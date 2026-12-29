@@ -162,7 +162,7 @@ namespace Forget.Tests.SqlServer
                 _ => ((object)"text", (DbType?)DbType.AnsiString)
             };
 
-            IndexedDynamicParameters parameters = new(SqlCommandHelper.AlignParameters);
+            IndexedDynamicParameters parameters = new(CommandHelper.AlignParameters);
             parameters.Add("Value_0", null);
             parameters.Add("Value_1", value, dbType);
             parameters.Add("Value_2", null);
@@ -190,7 +190,7 @@ namespace Forget.Tests.SqlServer
             command.Parameters.Add(new SqlParameter { ParameterName = "Value_1", SqlDbType = secondType, Value = second });
             command.Parameters.Add(new SqlParameter { ParameterName = "Value_2", Value = DBNull.Value });
 
-            SqlCommandHelper.AlignParameters(command);
+            CommandHelper.AlignParameters(command);
 
             Assert.Equal([firstType, secondType, SqlDbType.NVarChar], command.Parameters.Cast<SqlParameter>().Select(x => x.SqlDbType));
         }
@@ -236,7 +236,7 @@ namespace Forget.Tests.SqlServer
             command.Parameters.Add(new SqlParameter { ParameterName = "Price_0", DbType = DbType.Decimal, Value = decimal.MaxValue });
             command.Parameters.Add(new SqlParameter { ParameterName = "Price_1", DbType = DbType.Decimal, Value = 0.0000000001m });
 
-            SqlCommandHelper.AlignParameters(command);
+            CommandHelper.AlignParameters(command);
 
             Assert.Equal([(29, 0), (10, 10)], command.Parameters.Cast<SqlParameter>().Select(x => ((int)x.Precision, (int)x.Scale)));
         }
@@ -253,7 +253,7 @@ namespace Forget.Tests.SqlServer
             command.Parameters.Add(new SqlParameter { ParameterName = "Price_2", Value = DBNull.Value });
             command.Parameters.Add(new SqlParameter { ParameterName = "Token_2", Value = DBNull.Value });
 
-            SqlCommandHelper.AlignParameters(command);
+            CommandHelper.AlignParameters(command);
 
             Assert.All(["Price_0", "Price_1", "Price_2"], x => Assert.Equal((SqlDbType.Decimal, 6, 4), (command.Parameters[x].SqlDbType, command.Parameters[x].Precision, command.Parameters[x].Scale)));
             Assert.All(["Token_0", "Token_1", "Token_2"], x => Assert.Equal((SqlDbType.VarBinary, 32), (command.Parameters[x].SqlDbType, command.Parameters[x].Size)));
@@ -268,7 +268,7 @@ namespace Forget.Tests.SqlServer
             command.Parameters.Add(new SqlParameter { ParameterName = "Price_1", Value = DBNull.Value });
             command.Parameters.Add(new SqlParameter { ParameterName = "Code_1", Value = DBNull.Value });
 
-            SqlCommandHelper.AlignParameters(command);
+            CommandHelper.AlignParameters(command);
 
             Assert.All(["Price_0", "Price_1"], x => Assert.Equal((SqlDbType.Decimal, 18, 4), (command.Parameters[x].SqlDbType, command.Parameters[x].Precision, command.Parameters[x].Scale)));
             Assert.All(["Code_0", "Code_1"], x => Assert.Equal((SqlDbType.VarChar, 50), (command.Parameters[x].SqlDbType, command.Parameters[x].Size)));

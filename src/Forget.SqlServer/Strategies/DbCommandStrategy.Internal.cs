@@ -18,8 +18,8 @@ namespace Forget.SqlServer.Strategies
         {
             return new IndexedDynamicParameters(x =>
             {
-                SqlCommandHelper.AlignParameters(x);
-                SqlCommandHelper.OmitParameterNames(x);
+                CommandHelper.AlignParameters(x);
+                CommandHelper.OmitParameterNames(x);
             });
         }
 

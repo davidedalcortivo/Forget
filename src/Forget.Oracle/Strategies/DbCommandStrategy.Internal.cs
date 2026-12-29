@@ -35,7 +35,7 @@ namespace Forget.Oracle.Strategies
                 _ => (OracleDbType?)null
             })];
 
-            return (command, arrays) => OracleCommandHelper.BindArrays(command, arrays, fixedLengthTypes, useLobs);
+            return (command, arrays) => CommandHelper.BindArrays(command, arrays, fixedLengthTypes, useLobs);
         }
 
         private void AddGeneratedIdParameter<TEntity>(DynamicParameters parameters) where TEntity : class
@@ -47,8 +47,8 @@ namespace Forget.Oracle.Strategies
         {
             return new IndexedDynamicParameters(x =>
             {
-                OracleCommandHelper.AlignParameters(x);
-                OracleCommandHelper.BindByPosition(x);
+                CommandHelper.AlignParameters(x);
+                CommandHelper.BindByPosition(x);
             });
         }
 

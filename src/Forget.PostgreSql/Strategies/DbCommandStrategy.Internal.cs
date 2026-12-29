@@ -26,10 +26,10 @@ namespace Forget.PostgreSql.Strategies
 
                 return BuildArrayRangeCommands(sql, entities, properties, batchSize, (command, columnParameters) =>
                 {
-                    if (NpgsqlCommandHelper.TryBindArrays(command, columnParameters, properties))
+                    if (CommandHelper.TryBindArrays(command, columnParameters, properties))
                         return;
 
-                    NpgsqlCommandHelper.BindRows(command, columnParameters);
+                    CommandHelper.BindRows(command, columnParameters);
 
                     StringBuilder rowSource = RenderRowSource(properties, columns, 0, columnParameters[0].Length);
                     command.CommandText = sqlTemplate.Render(rowSource, rowSource);

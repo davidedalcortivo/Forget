@@ -5,7 +5,7 @@ using System.Data;
 
 namespace Forget.SqlServer.Utilities
 {
-    internal static class SqlCommandHelper
+    internal static class CommandHelper
     {
         private const int _maxDecimalDigits = 28;
 
