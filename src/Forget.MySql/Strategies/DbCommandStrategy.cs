@@ -28,7 +28,7 @@ namespace Forget.MySql.Strategies
             return new(sqlBuffer.ToString(), parameters);
         }
 
-        public override IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
+        public override IEnumerable<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);
 
@@ -40,7 +40,7 @@ namespace Forget.MySql.Strategies
             return BuildSourceRangeCommands(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql, entityArray, EntityInfoCache<TEntity>.UpdateRangeProperties, batchSize);
         }
 
-        public override IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
+        public override IEnumerable<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
             if (populateIds)
                 return BuildGeneratedIdUpsertRangeCommands(entities, batchSize);
@@ -56,9 +56,9 @@ namespace Forget.MySql.Strategies
             SqlTemplate upsertRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertRangeSql;
 
             (TEntity[] keyedEntities, TEntity[] otherEntities) = SplitByGeneratedUpsertKey(entityArray);
-            List<DbCommandInfo> commands = BuildSourceRangeCommands(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertRangeSql, keyedEntities, EntityInfoCache<TEntity>.UpdateInsertProperties, batchSize);
+            IEnumerable<DbCommandInfo> keyedCommands = BuildSourceRangeCommands(SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertRangeSql, keyedEntities, EntityInfoCache<TEntity>.UpdateInsertProperties, batchSize);
 
-            commands.AddRange(BuildRangeCommands(otherEntities.Length, batchSize, 0, (batchBuffer, batchStart, start, end, parameters) =>
+            return keyedCommands.Concat(BuildRangeCommands(otherEntities.Length, batchSize, 0, (batchBuffer, batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
@@ -72,8 +72,6 @@ namespace Forget.MySql.Strategies
 
                 upsertRangeSql.RenderTo(batchBuffer, sqlBuffer);
             }, string.Empty, string.Empty));
-
-            return commands;
         }
     }
 }

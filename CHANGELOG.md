@@ -81,6 +81,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   with its length, so almost every call had to be compiled again. The values written are the same.
 - On every provider, the text of a multi-row write is built once in memory and not three times, and the commands with
   the same text share it, so large writes allocate less and trigger fewer full garbage collections.
+- On every provider, the multi-row methods create each command when it is time to send it, and no longer all of them
+  first, so the values of every row are not in memory together. With a local database, inserting 200,000 rows took at
+  most about 60 MB instead of 360 on MySQL, 9 instead of 36 on Oracle, 9 instead of 38 on PostgreSQL and 51 instead of
+  465 on SQL Server. The commands are the same. When a property throws an exception while Forget reads it, the rows of
+  the commands already sent are in the transaction: Forget rolls back its own, and in one of yours that is up to you.
 - The parameters of the commands returned by the `*RangeCommands` methods have other names. On Oracle and PostgreSQL
   there is one for each column, with the name of the property, and it contains the values of all the rows:
   `Parameters.Get<IReadOnlyList<object?>>("Name")`. Where there is still one for each value, as on MySQL and SQL Server,

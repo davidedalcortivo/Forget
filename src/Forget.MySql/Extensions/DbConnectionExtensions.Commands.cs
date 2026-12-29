@@ -895,7 +895,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> GetByIdRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable ids, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -935,7 +935,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> GetByIdRangeCommands<TEntity, TKey>(this MySqlConnection connection, IEnumerable<TKey> ids, int batchSize = 500) where TEntity : class where TKey : notnull
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -959,7 +959,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.UpdateRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.UpdateRangeCommands(connection, entities, batchSize, 0)];
         }
 
         /// <summary>
@@ -996,7 +996,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, populateIds, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, populateIds, batchSize, 0)];
         }
 
         /// <summary>
@@ -1019,7 +1019,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.DeleteRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands(connection, entities, batchSize, 0)];
         }
 
         /// <summary>
@@ -1052,7 +1052,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable ids, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.DeleteRangeCommands<TEntity>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands<TEntity>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -1092,7 +1092,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity, TKey>(this MySqlConnection connection, IEnumerable<TKey> ids, int batchSize = 500) where TEntity : class where TKey : notnull
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.DeleteRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -1146,7 +1146,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, batchSize, 0)];
         }
 
         /// <summary>

@@ -25,7 +25,7 @@ namespace Forget.PostgreSql.Strategies
             return new(sqlBuffer.ToString(), parameters);
         }
 
-        public override IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
+        public override IEnumerable<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);
 
@@ -37,7 +37,7 @@ namespace Forget.PostgreSql.Strategies
             return BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql, entityArray, EntityInfoCache<TEntity>.UpdateRangeProperties, batchSize);
         }
 
-        public override IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
+        public override IEnumerable<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
             if (populateIds)
                 return base.InsertRangeCommands(connection, entities, populateIds, batchSize, chunkSize);
@@ -52,7 +52,7 @@ namespace Forget.PostgreSql.Strategies
             return BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.InsertRangeSql, entityArray, EntityInfoCache<TEntity>.InsertProperties, batchSize);
         }
 
-        public override IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
+        public override IEnumerable<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
             if (populateIds)
                 return BuildGeneratedIdUpsertRangeCommands(entities, batchSize);
@@ -65,12 +65,9 @@ namespace Forget.PostgreSql.Strategies
                 return [];
 
             (TEntity[] keyedEntities, TEntity[] otherEntities) = SplitByGeneratedUpsertKey(entityArray);
+            IEnumerable<DbCommandInfo> keyedCommands = BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertRangeSql, keyedEntities, EntityInfoCache<TEntity>.UpdateInsertProperties, batchSize);
 
-            return
-            [
-                .. BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertRangeSql, keyedEntities, EntityInfoCache<TEntity>.UpdateInsertProperties, batchSize),
-                .. BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertRangeSql, otherEntities, EntityInfoCache<TEntity>.InsertProperties, batchSize)
-            ];
+            return keyedCommands.Concat(BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertRangeSql, otherEntities, EntityInfoCache<TEntity>.InsertProperties, batchSize));
         }
     }
 }

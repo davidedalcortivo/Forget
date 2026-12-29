@@ -910,7 +910,7 @@ namespace Forget.SqlServer.Extensions
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount) : SqlDialectStrategy.Instance.MaxParameterCount;
-            return DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -952,7 +952,7 @@ namespace Forget.SqlServer.Extensions
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount) : SqlDialectStrategy.Instance.MaxParameterCount;
-            return DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -982,7 +982,7 @@ namespace Forget.SqlServer.Extensions
             ImmutableArray<PropertyInfo> updateRangeProperties = EntityInfoCache<TEntity>.UpdateRangeProperties;
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / updateRangeProperties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / updateRangeProperties.Length;
 
-            return DbCommandStrategy.Instance.UpdateRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.UpdateRangeCommands(connection, entities, batchSize, 0)];
         }
 
         /// <summary>
@@ -1020,7 +1020,7 @@ namespace Forget.SqlServer.Extensions
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / insertProperties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / insertProperties.Length;
 
-            return DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, populateIds, batchSize, SqlDialectStrategy.Instance.MaxInsertRowCount);
+            return [.. DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, populateIds, batchSize, SqlDialectStrategy.Instance.MaxInsertRowCount)];
         }
 
         /// <summary>
@@ -1042,7 +1042,7 @@ namespace Forget.SqlServer.Extensions
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount) : SqlDialectStrategy.Instance.MaxParameterCount;
-            return DbCommandStrategy.Instance.DeleteRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands(connection, entities, batchSize, 0)];
         }
 
         /// <summary>
@@ -1074,7 +1074,7 @@ namespace Forget.SqlServer.Extensions
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount) : SqlDialectStrategy.Instance.MaxParameterCount;
-            return DbCommandStrategy.Instance.DeleteRangeCommands<TEntity>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands<TEntity>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -1113,7 +1113,7 @@ namespace Forget.SqlServer.Extensions
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount) : SqlDialectStrategy.Instance.MaxParameterCount;
-            return DbCommandStrategy.Instance.DeleteRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -1174,7 +1174,7 @@ namespace Forget.SqlServer.Extensions
             ImmutableArray<PropertyInfo> updateInsertProperties = EntityInfoCache<TEntity>.UpdateInsertProperties;
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxParameterCount / updateInsertProperties.Length) : SqlDialectStrategy.Instance.MaxParameterCount / updateInsertProperties.Length;
 
-            return DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, batchSize, 0)];
         }
 
         /// <summary>

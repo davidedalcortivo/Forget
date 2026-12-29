@@ -55,7 +55,7 @@ namespace Forget.Oracle.Strategies
             return new(sql, parameters);
         }
 
-        public override IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
+        public override IEnumerable<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);
 
@@ -84,7 +84,7 @@ namespace Forget.Oracle.Strategies
             return BuildArrayRangeCommands(sql, entityArray, properties, batchSize, CreateArrayBinder(properties, columns, true), null);
         }
 
-        public override IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
+        public override IEnumerable<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);
 
@@ -103,7 +103,7 @@ namespace Forget.Oracle.Strategies
             return BuildArrayRangeCommands(sql, entityArray, insertProperties, batchSize, CreateArrayBinder(insertProperties, [], false), populateIds ? AddGeneratedIdParameter<TEntity> : null);
         }
 
-        public override IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
+        public override IEnumerable<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
             if (populateIds)
                 return BuildGeneratedIdUpsertRangeCommands(entities, batchSize);

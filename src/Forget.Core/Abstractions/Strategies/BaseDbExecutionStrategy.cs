@@ -179,7 +179,7 @@ namespace Forget.Core.Abstractions.Strategies
         {
             ArgumentNullException.ThrowIfNull(ids);
 
-            IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.GetByIdRangeCommands<TEntity>(connection, ids, batchSize, chunkSize);
+            IEnumerable<DbCommandInfo> commands = dbCommandStrategy.GetByIdRangeCommands<TEntity>(connection, ids, batchSize, chunkSize);
             return await QueryByIdRangeImplAsync<TEntity>(connection, sync, commands, ids is ICollection collection ? collection.Count : 0, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
@@ -187,7 +187,7 @@ namespace Forget.Core.Abstractions.Strategies
         {
             ArgumentNullException.ThrowIfNull(ids);
 
-            IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.GetByIdRangeCommands<TEntity, TKey>(connection, ids, batchSize, chunkSize);
+            IEnumerable<DbCommandInfo> commands = dbCommandStrategy.GetByIdRangeCommands<TEntity, TKey>(connection, ids, batchSize, chunkSize);
             int idCount = ids is ICollection<TKey> collection ? collection.Count : 0;
 
             if (PropertyHelper.IsBoundAsIs<TKey>())
@@ -198,7 +198,7 @@ namespace Forget.Core.Abstractions.Strategies
 
         public virtual async Task<int> UpdateRangeImplAsync<TEntity>(DbConnection connection, bool sync, IEnumerable<TEntity> entities, int batchSize, int chunkSize, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
-            IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.UpdateRangeCommands(connection, entities, batchSize, chunkSize);
+            IEnumerable<DbCommandInfo> commands = dbCommandStrategy.UpdateRangeCommands(connection, entities, batchSize, chunkSize);
             return await ExecuteRangeImplAsync(connection, sync, commands, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
@@ -207,7 +207,7 @@ namespace Forget.Core.Abstractions.Strategies
             ArgumentNullException.ThrowIfNull(entities);
 
             TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
-            IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.InsertRangeCommands(connection, entityArray, populateIds, batchSize, chunkSize);
+            IEnumerable<DbCommandInfo> commands = dbCommandStrategy.InsertRangeCommands(connection, entityArray, populateIds, batchSize, chunkSize);
 
             if (populateIds)
                 return await ExecuteGeneratedIdRangeImplAsync(connection, sync, commands, entityArray, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
@@ -217,19 +217,19 @@ namespace Forget.Core.Abstractions.Strategies
 
         public virtual async Task<int> DeleteRangeImplAsync<TEntity>(DbConnection connection, bool sync, IEnumerable<TEntity> entities, int batchSize, int chunkSize, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
-            IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.DeleteRangeCommands(connection, entities, batchSize, chunkSize);
+            IEnumerable<DbCommandInfo> commands = dbCommandStrategy.DeleteRangeCommands(connection, entities, batchSize, chunkSize);
             return await ExecuteRangeImplAsync(connection, sync, commands, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
         public virtual async Task<int> DeleteRangeImplAsync<TEntity>(DbConnection connection, bool sync, IEnumerable ids, int batchSize, int chunkSize, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
-            IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.DeleteRangeCommands<TEntity>(connection, ids, batchSize, chunkSize);
+            IEnumerable<DbCommandInfo> commands = dbCommandStrategy.DeleteRangeCommands<TEntity>(connection, ids, batchSize, chunkSize);
             return await ExecuteRangeImplAsync(connection, sync, commands, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
         public virtual async Task<int> DeleteRangeImplAsync<TEntity, TKey>(DbConnection connection, bool sync, IEnumerable<TKey> ids, int batchSize, int chunkSize, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class where TKey : notnull
         {
-            IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.DeleteRangeCommands<TEntity, TKey>(connection, ids, batchSize, chunkSize);
+            IEnumerable<DbCommandInfo> commands = dbCommandStrategy.DeleteRangeCommands<TEntity, TKey>(connection, ids, batchSize, chunkSize);
             return await ExecuteRangeImplAsync(connection, sync, commands, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
@@ -238,7 +238,7 @@ namespace Forget.Core.Abstractions.Strategies
             ArgumentNullException.ThrowIfNull(entities);
 
             TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
-            IReadOnlyList<DbCommandInfo> commands = dbCommandStrategy.UpsertRangeCommands(connection, entityArray, populateIds, batchSize, chunkSize);
+            IEnumerable<DbCommandInfo> commands = dbCommandStrategy.UpsertRangeCommands(connection, entityArray, populateIds, batchSize, chunkSize);
 
             if (populateIds)
                 return await ExecuteGeneratedIdRangeImplAsync(connection, sync, commands, entityArray, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
