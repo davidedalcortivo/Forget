@@ -223,7 +223,7 @@ namespace Forget.Core.Abstractions.Strategies
 
         public abstract DbCommandInfo UpsertCommand<TEntity>(DbConnection connection, TEntity entity) where TEntity : class;
 
-        public virtual IReadOnlyList<DbCommandInfo> GetByIdRangeCommands<TEntity>(DbConnection connection, IEnumerable ids, int batchSize, int chunkSize) where TEntity : class
+        public virtual IEnumerable<DbCommandInfo> GetByIdRangeCommands<TEntity>(DbConnection connection, IEnumerable ids, int batchSize, int chunkSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(ids);
 
@@ -233,7 +233,7 @@ namespace Forget.Core.Abstractions.Strategies
             return BuildInRangeCommands(SqlBuilderCache<TEntity, TStrategy>.GetByIdRangeSql, idList, batchSize, chunkSize, idProperty, true);
         }
 
-        public virtual IReadOnlyList<DbCommandInfo> GetByIdRangeCommands<TEntity, TKey>(DbConnection connection, IEnumerable<TKey> ids, int batchSize, int chunkSize) where TEntity : class where TKey : notnull
+        public virtual IEnumerable<DbCommandInfo> GetByIdRangeCommands<TEntity, TKey>(DbConnection connection, IEnumerable<TKey> ids, int batchSize, int chunkSize) where TEntity : class where TKey : notnull
         {
             ArgumentNullException.ThrowIfNull(ids);
 
@@ -246,9 +246,9 @@ namespace Forget.Core.Abstractions.Strategies
             return BuildInRangeCommands(SqlBuilderCache<TEntity, TStrategy>.GetByIdRangeSql, idList, batchSize, chunkSize, idProperty, true);
         }
 
-        public abstract IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class;
+        public abstract IEnumerable<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class;
 
-        public virtual IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
+        public virtual IEnumerable<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
             if (populateIds)
                 return BuildGeneratedIdInsertRangeCommands(entities, batchSize, "    ");
@@ -279,7 +279,7 @@ namespace Forget.Core.Abstractions.Strategies
             }, Environment.NewLine, string.Empty);
         }
 
-        public virtual IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
+        public virtual IEnumerable<DbCommandInfo> DeleteRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);
 
@@ -290,7 +290,7 @@ namespace Forget.Core.Abstractions.Strategies
             return BuildInRangeCommands(SqlBuilderCache<TEntity, TStrategy>.DeleteRangeSql, idList, batchSize, chunkSize, idProperty, false);
         }
 
-        public virtual IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity>(DbConnection connection, IEnumerable ids, int batchSize, int chunkSize) where TEntity : class
+        public virtual IEnumerable<DbCommandInfo> DeleteRangeCommands<TEntity>(DbConnection connection, IEnumerable ids, int batchSize, int chunkSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(ids);
 
@@ -300,7 +300,7 @@ namespace Forget.Core.Abstractions.Strategies
             return BuildInRangeCommands(SqlBuilderCache<TEntity, TStrategy>.DeleteRangeSql, idList, batchSize, chunkSize, idProperty, false);
         }
 
-        public virtual IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity, TKey>(DbConnection connection, IEnumerable<TKey> ids, int batchSize, int chunkSize) where TEntity : class where TKey : notnull
+        public virtual IEnumerable<DbCommandInfo> DeleteRangeCommands<TEntity, TKey>(DbConnection connection, IEnumerable<TKey> ids, int batchSize, int chunkSize) where TEntity : class where TKey : notnull
         {
             ArgumentNullException.ThrowIfNull(ids);
 
@@ -313,7 +313,7 @@ namespace Forget.Core.Abstractions.Strategies
             return BuildInRangeCommands(SqlBuilderCache<TEntity, TStrategy>.DeleteRangeSql, idList, batchSize, chunkSize, idProperty, false);
         }
 
-        public abstract IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class;
+        public abstract IEnumerable<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class;
 
         public virtual DbCommandInfo ExistsCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {

@@ -47,7 +47,7 @@ namespace Forget.SqlServer.Strategies
             return new(sql, parameters);
         }
 
-        protected override List<DbCommandInfo> BuildGeneratedIdInsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize, string parameterIndentation) where TEntity : class
+        protected override IEnumerable<DbCommandInfo> BuildGeneratedIdInsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize, string parameterIndentation) where TEntity : class
         {
             if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() != GeneratedIdSource.OutputParameter)
                 return base.BuildGeneratedIdInsertRangeCommands(entities, batchSize, parameterIndentation);
@@ -82,7 +82,7 @@ namespace Forget.SqlServer.Strategies
             SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdUpsertSql.RenderTo(sqlBuffer, updateBuffer, row, updateKeyBuffer, row, insertBuffer);
         }
 
-        protected override List<DbCommandInfo> BuildGeneratedIdUpsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize) where TEntity : class
+        protected override IEnumerable<DbCommandInfo> BuildGeneratedIdUpsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize) where TEntity : class
         {
             if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() != GeneratedIdSource.OutputParameter)
                 return base.BuildGeneratedIdUpsertRangeCommands(entities, batchSize);
@@ -127,7 +127,7 @@ namespace Forget.SqlServer.Strategies
             }, string.Empty, string.Empty);
         }
 
-        private List<DbCommandInfo> BuildUpsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize, int chunkSize, SqlTemplate sqlTemplate, bool updateOnly) where TEntity : class
+        private IEnumerable<DbCommandInfo> BuildUpsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize, int chunkSize, SqlTemplate sqlTemplate, bool updateOnly) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);
 

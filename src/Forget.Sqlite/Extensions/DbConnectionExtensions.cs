@@ -1005,9 +1005,8 @@ namespace Forget.Sqlite.Extensions
         /// <param name="connection">The connection to execute the update on.</param>
         /// <param name="entities">The entities whose current property values are written back to their rows.</param>
         /// <param name="batchSize">
-        /// The maximum number of entities prepared at a time, so that a large sequence doesn't fill the memory. When less
-        /// than or equal to zero, every entity is prepared at once. SQLite runs inside the application, so each entity has
-        /// its own statement, which is faster than grouping them.
+        /// Not used here: SQLite runs inside the application, so each entity has its own statement, which is faster than
+        /// grouping them.
         /// </param>
         /// <param name="transaction">The transaction to execute the update within, or <see langword="null"/> to execute it outside of an explicit transaction.</param>
         /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
@@ -1043,9 +1042,8 @@ namespace Forget.Sqlite.Extensions
         /// again gives new ones without their keys: pass a list or an array instead.
         /// </param>
         /// <param name="batchSize">
-        /// The maximum number of entities prepared at a time, so that a large sequence doesn't fill the memory. When less
-        /// than or equal to zero, every entity is prepared at once. SQLite runs inside the application, so each entity has
-        /// its own statement, which is faster than grouping them.
+        /// Not used here: SQLite runs inside the application, so each entity has its own statement, which is faster than
+        /// grouping them.
         /// </param>
         /// <param name="transaction">The transaction to execute the insert within, or <see langword="null"/> to execute it outside of an explicit transaction.</param>
         /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
@@ -1225,9 +1223,8 @@ namespace Forget.Sqlite.Extensions
         /// or an array instead.
         /// </param>
         /// <param name="batchSize">
-        /// The maximum number of entities prepared at a time, so that a large sequence doesn't fill the memory. When less
-        /// than or equal to zero, every entity is prepared at once. SQLite runs inside the application, so each entity has
-        /// its own statement, which is faster than grouping them.
+        /// Not used here: SQLite runs inside the application, so each entity has its own statement, which is faster than
+        /// grouping them.
         /// </param>
         /// <param name="transaction">The transaction to execute the upsert within, or <see langword="null"/> to execute it outside of an explicit transaction.</param>
         /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>

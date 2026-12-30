@@ -111,7 +111,7 @@ namespace Forget.Core.Abstractions.Strategies
             return await connection.QuerySingleOrDefaultAsync<TEntity?>(new CommandDefinition(command.Sql, GetParameters(command), transaction, commandTimeout, cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
 
-        protected virtual async Task<IReadOnlyList<TEntity>> QueryByIdRangeImplAsync<TEntity>(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, int idCount, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        protected virtual async Task<IReadOnlyList<TEntity>> QueryByIdRangeImplAsync<TEntity>(DbConnection connection, bool sync, IEnumerable<DbCommandInfo> commands, int idCount, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
             Func<TEntity, object?> idGetter = EntityInfoCache<TEntity>.PropertyGettersByPropertyName[idProperty.Name];
@@ -119,16 +119,16 @@ namespace Forget.Core.Abstractions.Strategies
             return await QueryByIdRangeImplAsync(connection, sync, commands, idCount, idGetter, IdEqualityComparer.Instance, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
-        protected virtual async Task<IReadOnlyList<TEntity>> QueryByIdRangeImplAsync<TEntity, TKey>(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, int idCount, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class where TKey : notnull
+        protected virtual async Task<IReadOnlyList<TEntity>> QueryByIdRangeImplAsync<TEntity, TKey>(DbConnection connection, bool sync, IEnumerable<DbCommandInfo> commands, int idCount, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class where TKey : notnull
         {
             return await QueryByIdRangeImplAsync(connection, sync, commands, idCount, TypedIdGetterCache<TEntity, TKey>.Getter, TypedIdEqualityComparer<TKey>.Instance, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
-        protected virtual async Task<IReadOnlyList<TEntity>> QueryByIdRangeImplAsync<TEntity, TKey>(DbConnection connection, bool sync, IReadOnlyList<DbCommandInfo> commands, int idCount, Func<TEntity, TKey> idGetter, IEqualityComparer<TKey> idComparer, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        protected virtual async Task<IReadOnlyList<TEntity>> QueryByIdRangeImplAsync<TEntity, TKey>(DbConnection connection, bool sync, IEnumerable<DbCommandInfo> commands, int idCount, Func<TEntity, TKey> idGetter, IEqualityComparer<TKey> idComparer, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             List<TEntity> entityList = [];
 
-            if (commands.Count == 0)
+            if (commands.TryGetNonEnumeratedCount(out int count) && count == 0)
                 return entityList;
 
             EnsureTransaction(connection, transaction);
@@ -244,11 +244,6 @@ namespace Forget.Core.Abstractions.Strategies
 
             Type idType = EntityInfoCache<TEntity>.IdProperty.PropertyType;
             EntityInfoCache<TEntity>.GeneratedIdSetter!(entity, PropertyHelper.ConvertTo(idType, id));
-        }
-
-        protected virtual IEnumerable<DbCommandInfo> GetRangeCommands<TEntity>(TEntity[] entities, int batchSize, Func<TEntity[], IReadOnlyList<DbCommandInfo>> createCommands) where TEntity : class
-        {
-            return createCommands(entities);
         }
 
         protected virtual async Task<TResult> ExecuteRangeCommandImplAsync<TResult>(bool sync, DbCommandInfo command, Func<Task<TResult>> execute, DbTransaction? transaction, CancellationToken cancellationToken)

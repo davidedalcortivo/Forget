@@ -116,10 +116,10 @@ namespace Forget.Tests.Sqlite
         }
 
         [Theory]
-        [InlineData(0, new[] { 5, 5, 5, 5, 5 })]
-        [InlineData(2, new[] { 2, 2, 4, 4, 5 })]
-        [InlineData(500, new[] { 5, 5, 5, 5, 5 })]
-        public void TheRows_ArePreparedOneBatchAtATime(int batchSize, int[] preparedAtEachInsert)
+        [InlineData(0)]
+        [InlineData(2)]
+        [InlineData(500)]
+        public void EachRow_IsPreparedWhenItIsTimeToWriteIt_WhateverTheBatchSize(int batchSize)
         {
             using SqliteConnection connection = new("Data Source=:memory:");
             List<int> prepared = [];
@@ -137,7 +137,7 @@ namespace Forget.Tests.Sqlite
                 """);
 
             Assert.Equal(5, connection.InsertRange(Enumerable.Range(1, 5).Select(x => new CountedRow { Id = x, Name = $"name {x}" }), batchSize: batchSize));
-            Assert.Equal(preparedAtEachInsert, prepared);
+            Assert.Equal([1, 2, 3, 4, 5], prepared);
         }
 
         [Fact]

@@ -163,7 +163,7 @@ namespace Forget.Core.Abstractions.Strategies
             RenderUpsertSql(sqlBuffer, parameters, entity, $"_{row}");
         }
 
-        protected virtual List<DbCommandInfo> BuildGeneratedIdInsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize, string parameterIndentation) where TEntity : class
+        protected virtual IEnumerable<DbCommandInfo> BuildGeneratedIdInsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize, string parameterIndentation) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);
             EnsureGeneratedId<TEntity>();
@@ -196,7 +196,7 @@ namespace Forget.Core.Abstractions.Strategies
             }, string.Empty, string.Empty);
         }
 
-        protected virtual List<DbCommandInfo> BuildGeneratedIdUpsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize) where TEntity : class
+        protected virtual IEnumerable<DbCommandInfo> BuildGeneratedIdUpsertRangeCommands<TEntity>(IEnumerable<TEntity> entities, int batchSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);
             EnsureGeneratedId<TEntity>();
@@ -377,7 +377,7 @@ namespace Forget.Core.Abstractions.Strategies
             return BuildDeleteCommand<TEntity>(clause, parameters);
         }
 
-        protected virtual List<DbCommandInfo> BuildInRangeCommands(SqlTemplate sqlTemplate, IReadOnlyList<object> idList, int batchSize, int chunkSize, PropertyInfo idProperty, bool useUnion)
+        protected virtual IEnumerable<DbCommandInfo> BuildInRangeCommands(SqlTemplate sqlTemplate, IReadOnlyList<object> idList, int batchSize, int chunkSize, PropertyInfo idProperty, bool useUnion)
         {
             return BuildInRangeCommands(sqlTemplate, idList.Count, (start, end) => ParameterHelper.CreateArray(idList, start, end), batchSize, chunkSize, idProperty, useUnion);
         }
@@ -387,15 +387,11 @@ namespace Forget.Core.Abstractions.Strategies
             return new();
         }
 
-        protected virtual List<DbCommandInfo> BuildRangeCommands(int count, int batchSize, int chunkSize, Action<StringBuilder, int, int, int, DynamicParameters> renderChunk, string chunkSeparator, string batchTerminator)
+        protected virtual IEnumerable<DbCommandInfo> BuildRangeCommands(int count, int batchSize, int chunkSize, Action<StringBuilder, int, int, int, DynamicParameters> renderChunk, string chunkSeparator, string batchTerminator)
         {
-            if (count == 0)
-                return [];
-
             if (batchSize <= 0)
                 batchSize = count;
 
-            List<DbCommandInfo> commands = new((count + batchSize - 1) / batchSize);
             StringBuilder batchBuffer = new();
             DynamicParameters parameters = CreateRangeParameters();
             string sql = string.Empty;
@@ -419,7 +415,7 @@ namespace Forget.Core.Abstractions.Strategies
                     if (!batchBuffer.Equals(sql))
                         sql = batchBuffer.ToString();
 
-                    commands.Add(new(sql, parameters) { RowCount = s });
+                    yield return new(sql, parameters) { RowCount = s };
                     batchBuffer.Clear();
                     parameters = CreateRangeParameters();
                     s = 0;
@@ -429,8 +425,6 @@ namespace Forget.Core.Abstractions.Strategies
                     batchBuffer.Append(chunkSeparator);
                 }
             }
-
-            return commands;
         }
 
         protected virtual bool HaveSameParameterType(Type propertyType, object left, object right)
@@ -459,7 +453,7 @@ namespace Forget.Core.Abstractions.Strategies
             return count;
         }
 
-        protected virtual List<DbCommandInfo> BuildArrayRangeCommands<TEntity>(string sql, TEntity[] entities, IReadOnlyList<PropertyInfo> properties, int batchSize, Action<IDbCommand, IDbDataParameter[][]> bindArrays, Action<DynamicParameters>? addOutputParameters) where TEntity : class
+        protected virtual IEnumerable<DbCommandInfo> BuildArrayRangeCommands<TEntity>(string sql, TEntity[] entities, IReadOnlyList<PropertyInfo> properties, int batchSize, Action<IDbCommand, IDbDataParameter[][]> bindArrays, Action<DynamicParameters>? addOutputParameters) where TEntity : class
         {
             ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
             string[] parameterNames = [.. properties.Select(x => SqlDialectStrategy.GetParameterName(x.Name))];
@@ -467,7 +461,6 @@ namespace Forget.Core.Abstractions.Strategies
             if (batchSize <= 0)
                 batchSize = entities.Length;
 
-            List<DbCommandInfo> commands = [];
             int start = 0;
 
             while (start < entities.Length)
@@ -493,15 +486,16 @@ namespace Forget.Core.Abstractions.Strategies
                 ArrayDynamicParameters parameters = new(parameterNames, columns, rowCount, bindArrays);
                 addOutputParameters?.Invoke(parameters);
 
-                commands.Add(new(sql, parameters) { RowCount = rowCount });
+                yield return new(sql, parameters) { RowCount = rowCount };
                 start += rowCount;
             }
-
-            return commands;
         }
 
-        protected virtual List<DbCommandInfo> BuildInRangeCommands(SqlTemplate sqlTemplate, int idCount, Func<int, int, Array> createIdArray, int batchSize, int chunkSize, PropertyInfo idProperty, bool useUnion)
+        protected virtual IEnumerable<DbCommandInfo> BuildInRangeCommands(SqlTemplate sqlTemplate, int idCount, Func<int, int, Array> createIdArray, int batchSize, int chunkSize, PropertyInfo idProperty, bool useUnion)
         {
+            if (idCount == 0)
+                return [];
+
             string chunkSeparator = useUnion ? $"{Environment.NewLine}UNION ALL{Environment.NewLine}" : $"{SqlDialectStrategy.Terminator}{Environment.NewLine}";
             int j = 0;
 
@@ -518,7 +512,7 @@ namespace Forget.Core.Abstractions.Strategies
             }, chunkSeparator, SqlDialectStrategy.Terminator);
         }
 
-        protected virtual List<DbCommandInfo> BuildInRangeCommands<TEntity, TKey>(SqlTemplate sqlTemplate, IEnumerable<TKey> ids, int batchSize, int chunkSize, bool useUnion) where TEntity : class where TKey : notnull
+        protected virtual IEnumerable<DbCommandInfo> BuildInRangeCommands<TEntity, TKey>(SqlTemplate sqlTemplate, IEnumerable<TKey> ids, int batchSize, int chunkSize, bool useUnion) where TEntity : class where TKey : notnull
         {
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
             PropertyHelper.EnsureValueType<TEntity>(idProperty, typeof(TKey));

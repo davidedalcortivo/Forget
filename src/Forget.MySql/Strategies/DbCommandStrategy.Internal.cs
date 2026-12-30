@@ -12,7 +12,7 @@ namespace Forget.MySql.Strategies
 {
     internal sealed partial class DbCommandStrategy : BaseDbCommandStrategy<SqlBuilderStrategy>
     {
-        private List<DbCommandInfo> BuildSourceRangeCommands<TEntity>(SqlTemplate sqlTemplate, TEntity[] entities, ImmutableArray<PropertyInfo> properties, int batchSize) where TEntity : class
+        private IEnumerable<DbCommandInfo> BuildSourceRangeCommands<TEntity>(SqlTemplate sqlTemplate, TEntity[] entities, ImmutableArray<PropertyInfo> properties, int batchSize) where TEntity : class
         {
             return BuildRangeCommands(entities.Length, batchSize, 0, (batchBuffer, batchStart, start, end, parameters) =>
             {

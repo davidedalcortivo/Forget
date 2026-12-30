@@ -25,14 +25,6 @@ namespace Forget.Sqlite.Strategies
             return (rows, [resultIds.SelectMany(x => x).LastOrDefault()]);
         }
 
-        protected override IEnumerable<DbCommandInfo> GetRangeCommands<TEntity>(TEntity[] entities, int batchSize, Func<TEntity[], IReadOnlyList<DbCommandInfo>> createCommands) where TEntity : class
-        {
-            if (batchSize <= 0 || entities.Length <= batchSize)
-                return createCommands(entities);
-
-            return entities.Chunk(batchSize).SelectMany(createCommands);
-        }
-
         protected override async Task<int> ExecuteRangeImplAsync(DbConnection connection, bool sync, IEnumerable<DbCommandInfo> commands, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken)
         {
             EnsureTransaction(connection, transaction);

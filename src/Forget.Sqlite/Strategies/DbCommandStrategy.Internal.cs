@@ -10,9 +10,12 @@ namespace Forget.Sqlite.Strategies
 {
     internal sealed partial class DbCommandStrategy : BaseDbCommandStrategy<SqlBuilderStrategy>
     {
-        private List<DbCommandInfo> BuildRowCommands<TEntity>(IEnumerable<TEntity> entities, Action<StringBuilder, DynamicParameters, TEntity> renderRow) where TEntity : class
+        private IEnumerable<DbCommandInfo> BuildRowCommands<TEntity>(IEnumerable<TEntity> entities, Action<StringBuilder, DynamicParameters, TEntity> renderRow) where TEntity : class
         {
             TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
+
+            if (entityArray.Length == 0)
+                return [];
 
             return BuildRangeCommands(entityArray.Length, 1, 0, (batchBuffer, batchStart, start, end, parameters) => renderRow(batchBuffer, parameters, entityArray[start]), string.Empty, string.Empty);
         }

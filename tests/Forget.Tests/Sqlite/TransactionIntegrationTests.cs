@@ -1,7 +1,8 @@
 using Forget.Sqlite.Extensions;
 using Microsoft.Data.Sqlite;
-using System.Data.Common;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Data;
+using System.Data.Common;
 using System.Diagnostics;
 
 
@@ -27,6 +28,16 @@ namespace Forget.Tests.Sqlite
         }
 
         private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+        /// <summary>A row of the <c>Widget</c> table whose name can't be read when its <c>Id</c> is 451.</summary>
+        [Table("Widget")]
+        private sealed class UnreadableWidget
+        {
+            public int Id { get; set; }
+            public string Name => Id == 451 ? throw new InvalidOperationException("The name can't be read.") : "tx";
+            public bool IsActive { get; set; } = true;
+            public decimal Price { get; set; } = 1m;
+        }
 
         private static Widget NewWidget(int id, string name = "tx") => new() { Id = id, Name = name, IsActive = true, Price = 1m };
 
@@ -121,6 +132,26 @@ namespace Forget.Tests.Sqlite
 
             Assert.Null(await _fixture.Connection.GetByIdAsync<Widget>(420, cancellationToken: Ct));
             Assert.NotNull(await _fixture.Connection.GetByIdAsync<Widget>(421, cancellationToken: Ct));
+            Assert.Equal(ConnectionState.Open, _fixture.Connection.State);
+        }
+
+        [Fact]
+        public async Task ARangeWriteWhoseLaterRowCannotBePrepared_LeavesNothingOfItBehind()
+        {
+            // The rows are prepared one at a time, so the first (450) is already written when the second (451) can't be read.
+            UnreadableWidget[] widgets = [new() { Id = 450 }, new() { Id = 451 }];
+
+            using (SqliteTransaction tx = _fixture.Connection.BeginTransaction())
+            {
+                // Unlike on the other providers, the savepoint undoes the whole call in a transaction of the caller too.
+                await Assert.ThrowsAsync<InvalidOperationException>(() => _fixture.Connection.InsertRangeAsync(widgets, transaction: tx, cancellationToken: Ct));
+                Assert.Null(await _fixture.Connection.GetByIdAsync<Widget>(450, transaction: tx, cancellationToken: Ct));
+                tx.Commit();
+            }
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => _fixture.Connection.InsertRangeAsync(widgets, cancellationToken: Ct));
+
+            Assert.Empty(await _fixture.Connection.GetByIdRangeAsync<Widget>(new[] { 450, 451 }, cancellationToken: Ct));
             Assert.Equal(ConnectionState.Open, _fixture.Connection.State);
         }
 
