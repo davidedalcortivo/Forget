@@ -108,6 +108,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   the parameters of a command, an `UpsertRange` of 2,000 rows with both went from about 88 to 74 ms.
 - `GetByIdRange` on a closed connection opens it once, and not once for every command.
 
+### Removed
+
+- `LoadDbCache` and `LoadDbCacheAsync` on MySQL. They did the same as `LoadRuntimeCache`, because Forget doesn't need the
+  types of the columns there: call that one instead, or nothing at all, since every method calls it by itself.
+
 ### Fixed
 
 - `Upsert` and `UpsertRange` on MySQL and PostgreSQL inserted a second row instead of updating the one that existed,

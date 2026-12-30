@@ -492,10 +492,10 @@ After an `UpsertRange`, it is the key of the row that was inserted or updated. F
 - **Column metadata is read once.** A few operations need the table's column types: `UpdateRange` and `UpsertRange` on
   Oracle, `UpdateRange`, `InsertRange` and `UpsertRange` on PostgreSQL, and `Sum` and `Avg` on SQL Server, with their
   `Async` versions. `InsertRange` and `UpsertRange` don't need them with `populateIds`.
-  Forget reads them the first time it needs them, or when you call `LoadDbCache`/`LoadDbCacheAsync` yourself, and
-  keeps them until the process ends, per entity and per database. A name without a schema can mean another table for
-  another user on Oracle, another `search_path` on PostgreSQL or another user on SQL Server, so each of those gets its
-  own copy too. Nothing refreshes them: after altering a column, restart the process.
+  Forget reads them the first time it needs them, or when you call `LoadDbCache`/`LoadDbCacheAsync` yourself, which
+  only these three providers have, and keeps them until the process ends, per entity and per database. A name without a
+  schema can mean another table for another user on Oracle, another `search_path` on PostgreSQL or another user on SQL
+  Server, so each of those gets its own copy too. Nothing refreshes them: after altering a column, restart the process.
 
 | Value type | Comparison (id, filter) | Write (`Update`) |
 |---|---|---|
