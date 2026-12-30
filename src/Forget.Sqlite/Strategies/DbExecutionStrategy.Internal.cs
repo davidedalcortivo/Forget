@@ -14,11 +14,6 @@ namespace Forget.Sqlite.Strategies
             return new ConfiguredParameters(command.Parameters, CommandHelper.PrefixParameterNames);
         }
 
-        protected override Task GetColumnsImplAsync<TEntity>(DbConnection connection, bool sync, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
-        {
-            return Task.CompletedTask;
-        }
-
         protected override async Task<(int, List<object?>)> ExecuteGeneratedIdsImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, IReadOnlyList<TEntity> entities, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
         {
             (int rows, List<List<object?>> resultIds) = await QueryGeneratedIdsImplAsync<TEntity>(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);

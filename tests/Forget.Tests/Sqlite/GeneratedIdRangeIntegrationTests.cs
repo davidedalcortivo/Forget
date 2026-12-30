@@ -44,20 +44,19 @@ namespace Forget.Tests.Sqlite
         {
             GeneratedIntRow[] rows = NewRows(25);
 
-            Assert.Equal(25, _fixture.Connection.InsertRange(rows, true, 10));
+            Assert.Equal(25, _fixture.Connection.InsertRange(rows, populateIds: true));
             await AssertIdsAsync(rows);
         }
 
         [Theory]
-        [InlineData(1, 500)]
-        [InlineData(25, 10)]
-        [InlineData(1_200, 500)]
-        [InlineData(1_200, 0)]
-        public async Task InsertRangeAsync_SetsTheIdOfEveryEntity(int count, int batchSize)
+        [InlineData(1)]
+        [InlineData(25)]
+        [InlineData(1_200)]
+        public async Task InsertRangeAsync_SetsTheIdOfEveryEntity(int count)
         {
             GeneratedIntRow[] rows = NewRows(count);
 
-            Assert.Equal(count, await _fixture.Connection.InsertRangeAsync(rows, true, batchSize, cancellationToken: Ct));
+            Assert.Equal(count, await _fixture.Connection.InsertRangeAsync(rows, populateIds: true, cancellationToken: Ct));
             await AssertIdsAsync(rows);
         }
 
@@ -69,7 +68,7 @@ namespace Forget.Tests.Sqlite
             await Parallel.ForEachAsync(rows, Ct, async (x, token) =>
             {
                 await using SqliteConnection connection = new(_fixture.ConnectionString);
-                Assert.Equal(300, await connection.InsertRangeAsync(x, true, 100, cancellationToken: token));
+                Assert.Equal(300, await connection.InsertRangeAsync(x, populateIds: true, cancellationToken: token));
             });
 
             await AssertIdsAsync(rows.SelectMany(x => x));
@@ -112,7 +111,7 @@ namespace Forget.Tests.Sqlite
                 return row;
             });
 
-            Assert.Equal(5, await _fixture.Connection.InsertRangeAsync(query, true, 2, cancellationToken: Ct));
+            Assert.Equal(5, await _fixture.Connection.InsertRangeAsync(query, populateIds: true, cancellationToken: Ct));
             Assert.Equal(3, await _fixture.Connection.InsertRangeAsync(list.Where((_, i) => i % 2 == 0), populateIds: true, cancellationToken: Ct));
 
             Assert.Equal(5, created.Count);
@@ -133,7 +132,7 @@ namespace Forget.Tests.Sqlite
             await using SqliteConnection connection = new(_fixture.ConnectionString);
             GeneratedIntRow[] rows = NewRows(5);
 
-            Assert.Equal(5, await connection.InsertRangeAsync(rows, true, 2, cancellationToken: Ct));
+            Assert.Equal(5, await connection.InsertRangeAsync(rows, populateIds: true, cancellationToken: Ct));
             Assert.Equal(ConnectionState.Closed, connection.State);
             await AssertIdsAsync(rows);
         }
@@ -144,7 +143,7 @@ namespace Forget.Tests.Sqlite
             await using SqliteTransaction transaction = _fixture.Connection.BeginTransaction();
             GeneratedIntRow[] rows = NewRows(5);
 
-            Assert.Equal(5, await _fixture.Connection.InsertRangeAsync(rows, true, 2, transaction, cancellationToken: Ct));
+            Assert.Equal(5, await _fixture.Connection.InsertRangeAsync(rows, populateIds: true, transaction: transaction, cancellationToken: Ct));
 
             foreach (GeneratedIntRow row in rows)
                 Assert.Equal(row.Id, (await _fixture.Connection.GetSingleAsync<GeneratedIntRow>(x => x.Name == row.Name, transaction, cancellationToken: Ct)).Id);
@@ -161,7 +160,7 @@ namespace Forget.Tests.Sqlite
             GeneratedIntRow[] rows = NewRows(6);
             rows[5].Name = rows[0].Name;
 
-            await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => _fixture.Connection.InsertRangeAsync(rows, true, 2, cancellationToken: Ct));
+            await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => _fixture.Connection.InsertRangeAsync(rows, populateIds: true, cancellationToken: Ct));
 
             string name = rows[0].Name;
             Assert.All(rows, x => Assert.Equal(0, x.Id));
@@ -192,7 +191,7 @@ namespace Forget.Tests.Sqlite
         {
             GeneratedLongRow[] rows = [.. Enumerable.Range(0, 5).Select(x => new GeneratedLongRow { Name = NewName() })];
 
-            Assert.Equal(5, await _fixture.Connection.InsertRangeAsync(rows, true, 3, cancellationToken: Ct));
+            Assert.Equal(5, await _fixture.Connection.InsertRangeAsync(rows, populateIds: true, cancellationToken: Ct));
 
             Assert.All(rows, x => Assert.True(x.Uid >= 5_000_000_000));
             Assert.All(rows, x => Assert.Equal(_fixture.Connection.GetSingle<GeneratedLongRow>(y => y.Name == x.Name).Uid, x.Uid));
@@ -214,7 +213,7 @@ namespace Forget.Tests.Sqlite
                 })
             ];
 
-            Assert.Equal(12, await _fixture.Connection.InsertRangeAsync(rows, true, 5, cancellationToken: Ct));
+            Assert.Equal(12, await _fixture.Connection.InsertRangeAsync(rows, populateIds: true, cancellationToken: Ct));
 
             foreach (GeneratedTypesRow row in rows)
                 Assert.Equivalent(row, await _fixture.Connection.GetByIdAsync<GeneratedTypesRow>(row.Id, cancellationToken: Ct));
@@ -239,7 +238,7 @@ namespace Forget.Tests.Sqlite
         {
             GeneratedIntRow[] rows = NewRows(5);
 
-            foreach (DbCommandInfo command in _fixture.Connection.InsertRangeCommands(rows, true, 2))
+            foreach (DbCommandInfo command in _fixture.Connection.InsertRangeCommands(rows, populateIds: true))
                 await _fixture.Connection.ExecuteAsync(new CommandDefinition(command.Sql, command.Parameters, cancellationToken: Ct));
 
             foreach (GeneratedIntRow row in rows)
@@ -251,7 +250,7 @@ namespace Forget.Tests.Sqlite
         {
             GeneratedGuidRow[] rows = [new() { Name = NewName() }, new() { Name = NewName() }, new() { Name = NewName() }];
 
-            Assert.Equal(3, await _fixture.Connection.InsertRangeAsync(rows, true, 2, cancellationToken: Ct));
+            Assert.Equal(3, await _fixture.Connection.InsertRangeAsync(rows, populateIds: true, cancellationToken: Ct));
             Assert.All(rows, x => Assert.Equal(x.Name, _fixture.Connection.GetById<GeneratedGuidRow>(x.Id)!.Name));
         }
 

@@ -13,29 +13,6 @@ namespace Forget.Sqlite.Extensions
     public static partial class DbConnectionExtensions
     {
         /// <summary>
-        /// Ensures the SQL command cache and any database-derived metadata for <typeparamref name="TEntity"/> are
-        /// loaded, asynchronously.
-        /// </summary>
-        /// <typeparam name="TEntity">The entity type to load the cache for.</typeparam>
-        /// <param name="connection">The connection used to load the cache.</param>
-        /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
-        /// <param name="cancellationToken">A token that can be used to cancel the operation.</param>
-        /// <returns>A task that represents the asynchronous operation.</returns>
-        /// <remarks>
-        /// For SQLite, this does no additional work beyond what
-        /// <see cref="LoadRuntimeCache{TEntity}(SqliteConnection)"/> already does, since the SQLite provider does not
-        /// need to read metadata from the database. This method exists for parity with the other providers,
-        /// some of which do use it to preload that metadata; calling either method is equivalent for SQLite.
-        /// </remarks>
-        /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
-        /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
-        public static async Task LoadDbCacheAsync<TEntity>(this SqliteConnection connection, int? commandTimeout = null, CancellationToken cancellationToken = default) where TEntity : class
-        {
-            DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            await DbExecutionStrategy.Instance.LoadDbCacheImplAsync<TEntity>(connection, false, commandTimeout, cancellationToken).ConfigureAwait(false);
-        }
-
-        /// <summary>
         /// Retrieves every <typeparamref name="TEntity"/> row, asynchronously.
         /// </summary>
         /// <typeparam name="TEntity">The entity type to query.</typeparam>
@@ -1114,10 +1091,6 @@ namespace Forget.Sqlite.Extensions
         /// <typeparam name="TEntity">The entity type to update.</typeparam>
         /// <param name="connection">The connection to execute the update on.</param>
         /// <param name="entities">The entities whose current property values are written back to their rows.</param>
-        /// <param name="batchSize">
-        /// Not used here: SQLite runs inside the application, so each entity has its own statement, which is faster than
-        /// grouping them.
-        /// </param>
         /// <param name="transaction">The transaction to execute the update within, or <see langword="null"/> to execute it outside of an explicit transaction.</param>
         /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
         /// <param name="cancellationToken">A token that can be used to cancel the operation.</param>
@@ -1138,10 +1111,10 @@ namespace Forget.Sqlite.Extensions
         /// </exception>
         /// <exception cref="ArgumentException"><paramref name="transaction"/> does not belong to <paramref name="connection"/>.</exception>
         /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
-        public static async Task<int> UpdateRangeAsync<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities, int batchSize = 500, SqliteTransaction? transaction = null, int? commandTimeout = null, CancellationToken cancellationToken = default) where TEntity : class
+        public static async Task<int> UpdateRangeAsync<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities, SqliteTransaction? transaction = null, int? commandTimeout = null, CancellationToken cancellationToken = default) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return await DbExecutionStrategy.Instance.UpdateRangeImplAsync(connection, false, entities, batchSize, 0, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            return await DbExecutionStrategy.Instance.UpdateRangeImplAsync(connection, false, entities, 0, 0, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -1155,10 +1128,6 @@ namespace Forget.Sqlite.Extensions
         /// than inserting alone. It requires the key to be marked with <see cref="DatabaseGeneratedAttribute"/> and to have
         /// a setter. If <paramref name="entities"/> is a query that creates its entities, such as a <c>Select</c>, reading it
         /// again gives new ones without their keys: pass a list or an array instead.
-        /// </param>
-        /// <param name="batchSize">
-        /// Not used here: SQLite runs inside the application, so each entity has its own statement, which is faster than
-        /// grouping them.
         /// </param>
         /// <param name="transaction">The transaction to execute the insert within, or <see langword="null"/> to execute it outside of an explicit transaction.</param>
         /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
@@ -1195,10 +1164,10 @@ namespace Forget.Sqlite.Extensions
         /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or was not returned by the database.
         /// </exception>
         /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
-        public static async Task<int> InsertRangeAsync<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500, SqliteTransaction? transaction = null, int? commandTimeout = null, CancellationToken cancellationToken = default) where TEntity : class
+        public static async Task<int> InsertRangeAsync<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, SqliteTransaction? transaction = null, int? commandTimeout = null, CancellationToken cancellationToken = default) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return await DbExecutionStrategy.Instance.InsertRangeImplAsync(connection, false, entities, populateIds, batchSize, 0, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            return await DbExecutionStrategy.Instance.InsertRangeImplAsync(connection, false, entities, populateIds, 0, 0, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -1357,10 +1326,6 @@ namespace Forget.Sqlite.Extensions
         /// creates its entities, such as a <c>Select</c>, reading it again gives new ones without their keys: pass a list
         /// or an array instead.
         /// </param>
-        /// <param name="batchSize">
-        /// Not used here: SQLite runs inside the application, so each entity has its own statement, which is faster than
-        /// grouping them.
-        /// </param>
         /// <param name="transaction">The transaction to execute the upsert within, or <see langword="null"/> to execute it outside of an explicit transaction.</param>
         /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
         /// <param name="cancellationToken">A token that can be used to cancel the operation.</param>
@@ -1412,10 +1377,10 @@ namespace Forget.Sqlite.Extensions
         /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or was not returned by the database.
         /// </exception>
         /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
-        public static async Task<int> UpsertRangeAsync<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500, SqliteTransaction? transaction = null, int? commandTimeout = null, CancellationToken cancellationToken = default) where TEntity : class
+        public static async Task<int> UpsertRangeAsync<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, SqliteTransaction? transaction = null, int? commandTimeout = null, CancellationToken cancellationToken = default) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return await DbExecutionStrategy.Instance.UpsertRangeImplAsync(connection, false, entities, populateIds, batchSize, 0, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            return await DbExecutionStrategy.Instance.UpsertRangeImplAsync(connection, false, entities, populateIds, 0, 0, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>

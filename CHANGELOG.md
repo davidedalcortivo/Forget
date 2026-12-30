@@ -23,9 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   on SQL Server. Upserting 1,000 rows, half of them already in the table, takes about 190 ms instead of 38 on MySQL, 115
   instead of 23 on Oracle, 65 instead of 19 on PostgreSQL and 79 instead of 32 on SQL Server. `InsertRangeCommands` and
   `UpsertRangeCommands` have the same parameter.
-- Forget.Sqlite, a provider for SQLite on top of Microsoft.Data.Sqlite, with the same methods as the others. The multi-row
-  writes run one statement per row in one transaction, whatever the `batchSize`, because SQLite has no round trips to
-  save. The README has a type handler for the types that Dapper can't read from SQLite, such as `Guid`.
+- Forget.Sqlite, a provider for SQLite on top of Microsoft.Data.Sqlite, with the same methods as the others. `UpdateRange`,
+  `InsertRange` and `UpsertRange` run one statement per row in one transaction and have no `batchSize`, because SQLite has
+  no round trips to save. The README has a type handler for the types that Dapper can't read from SQLite, such as `Guid`.
 - A sample that runs without installing a database: `dotnet run --project samples/Forget.Sample`.
 - Every package now contains a build for .NET 10 next to the one for .NET 8, and NuGet picks the right one. A project
   that targets .NET 8 or .NET 9 uses the .NET 8 build, with the same drivers as before.
@@ -111,6 +111,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   database computes and, in an upsert with a `[UpsertKey]`, the generated identifier. On SQL Server, which has a limit on
   the parameters of a command, an `UpsertRange` of 2,000 rows with both went from about 88 to 74 ms.
 - `GetByIdRange` on a closed connection opens it once, and not once for every command.
+
+### Removed
+
+- `LoadDbCache` and `LoadDbCacheAsync` on MySQL. They did the same as `LoadRuntimeCache`, because Forget doesn't need the
+  types of the columns there: call that one instead, or nothing at all, since every method calls it by itself.
 
 ### Fixed
 

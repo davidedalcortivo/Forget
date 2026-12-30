@@ -51,22 +51,20 @@ namespace Forget.Tests.Sqlite
         {
             UpsertProduct[] products = await NewProductsAsync(26);
 
-            Assert.Equal(26, _fixture.Connection.UpsertRange(products, true, 10));
+            Assert.Equal(26, _fixture.Connection.UpsertRange(products, populateIds: true));
             await AssertSavedAsync(products);
         }
 
         [Theory]
-        [InlineData(1, 500)]
-        [InlineData(2, 500)]
-        [InlineData(26, 10)]
-        [InlineData(26, 1)]
-        [InlineData(1_200, 500)]
-        [InlineData(1_200, 0)]
-        public async Task UpsertRangeAsync_SetsTheIdOfTheInsertedAndOfTheUpdatedRows(int count, int batchSize)
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(26)]
+        [InlineData(1_200)]
+        public async Task UpsertRangeAsync_SetsTheIdOfTheInsertedAndOfTheUpdatedRows(int count)
         {
             UpsertProduct[] products = await NewProductsAsync(count);
 
-            Assert.Equal(count, await _fixture.Connection.UpsertRangeAsync(products, true, batchSize, cancellationToken: Ct));
+            Assert.Equal(count, await _fixture.Connection.UpsertRangeAsync(products, populateIds: true, cancellationToken: Ct));
             await AssertSavedAsync(products);
         }
 
@@ -77,13 +75,13 @@ namespace Forget.Tests.Sqlite
             UpsertProduct[] same = [.. products.OrderByDescending(x => x.Stock).Select(x => new UpsertProduct { Sku = x.Sku, Name = "first", Stock = x.Stock })];
             UpsertProduct[] changed = [.. products.OrderBy(x => x.Sku).Select(x => new UpsertProduct { Id = -5, Sku = x.Sku, Name = "second", Stock = x.Stock })];
 
-            Assert.Equal(30, await _fixture.Connection.UpsertRangeAsync(products, true, 20, cancellationToken: Ct));
+            Assert.Equal(30, await _fixture.Connection.UpsertRangeAsync(products, populateIds: true, cancellationToken: Ct));
             await AssertSavedAsync(products);
 
-            Assert.Equal(30, await _fixture.Connection.UpsertRangeAsync(same, true, 20, cancellationToken: Ct));
+            Assert.Equal(30, await _fixture.Connection.UpsertRangeAsync(same, populateIds: true, cancellationToken: Ct));
             await AssertSavedAsync(same);
 
-            Assert.Equal(30, await _fixture.Connection.UpsertRangeAsync(changed, true, 20, cancellationToken: Ct));
+            Assert.Equal(30, await _fixture.Connection.UpsertRangeAsync(changed, populateIds: true, cancellationToken: Ct));
             await AssertSavedAsync(changed);
             Assert.Equal(products.OrderBy(x => x.Sku).Select(x => x.Id), changed.Select(x => x.Id));
         }
@@ -94,9 +92,9 @@ namespace Forget.Tests.Sqlite
             UpsertProduct[] products = await NewProductsAsync(20);
             UpsertProduct[] others = await NewProductsAsync(20);
 
-            int rows = await _fixture.Connection.UpsertRangeAsync(others, false, 8, cancellationToken: Ct);
+            int rows = await _fixture.Connection.UpsertRangeAsync(others, cancellationToken: Ct);
 
-            Assert.Equal(rows, await _fixture.Connection.UpsertRangeAsync(products, true, 8, cancellationToken: Ct));
+            Assert.Equal(rows, await _fixture.Connection.UpsertRangeAsync(products, populateIds: true, cancellationToken: Ct));
             Assert.All(others, x => Assert.Equal(0, x.Id));
         }
 
@@ -113,7 +111,7 @@ namespace Forget.Tests.Sqlite
                 {
                     try
                     {
-                        await connection.UpsertRangeAsync(x, true, 50, cancellationToken: token);
+                        await connection.UpsertRangeAsync(x, populateIds: true, cancellationToken: token);
                         break;
                     }
                     catch (SqliteException) when (attempt < 10)
@@ -140,7 +138,7 @@ namespace Forget.Tests.Sqlite
                 return product;
             });
 
-            await _fixture.Connection.UpsertRangeAsync(query, true, 2, cancellationToken: Ct);
+            await _fixture.Connection.UpsertRangeAsync(query, populateIds: true, cancellationToken: Ct);
 
             Assert.Equal(5, created.Count);
             await AssertSavedAsync(created);
@@ -160,7 +158,7 @@ namespace Forget.Tests.Sqlite
             await using SqliteConnection connection = new(_fixture.ConnectionString);
             UpsertProduct[] products = await NewProductsAsync(5);
 
-            await connection.UpsertRangeAsync(products, true, 2, cancellationToken: Ct);
+            await connection.UpsertRangeAsync(products, populateIds: true, cancellationToken: Ct);
 
             Assert.Equal(ConnectionState.Closed, connection.State);
             await AssertSavedAsync(products);
@@ -172,7 +170,7 @@ namespace Forget.Tests.Sqlite
             UpsertProduct[] products = await NewProductsAsync(6);
             await using SqliteTransaction transaction = _fixture.Connection.BeginTransaction();
 
-            await _fixture.Connection.UpsertRangeAsync(products, true, 4, transaction, cancellationToken: Ct);
+            await _fixture.Connection.UpsertRangeAsync(products, populateIds: true, transaction: transaction, cancellationToken: Ct);
 
             foreach (UpsertProduct product in products)
                 Assert.Equal(product.Id, (await _fixture.Connection.GetSingleAsync<UpsertProduct>(x => x.Sku == product.Sku, transaction, cancellationToken: Ct)).Id);
@@ -192,7 +190,7 @@ namespace Forget.Tests.Sqlite
             string inserted = products[0].Sku;
             string updated = products[1].Sku;
 
-            await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => _fixture.Connection.UpsertRangeAsync(products, true, 2, cancellationToken: Ct));
+            await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() => _fixture.Connection.UpsertRangeAsync(products, populateIds: true, cancellationToken: Ct));
 
             Assert.All(products, x => Assert.Equal(0, x.Id));
             Assert.Equal(0, await _fixture.Connection.CountAsync<UpsertProduct>(x => x.Sku == inserted, cancellationToken: Ct));
@@ -220,7 +218,7 @@ namespace Forget.Tests.Sqlite
             existing[0].Name = NewName();
             GeneratedLongRow[] rows = [new() { Name = NewName() }, existing[1], new() { Uid = -1, Name = NewName() }, new() { Name = NewName() }, existing[0], new() { Uid = -2, Name = NewName() }, new() { Name = NewName() }];
 
-            Assert.Equal(7, await _fixture.Connection.UpsertRangeAsync(rows, true, 5, cancellationToken: Ct));
+            Assert.Equal(7, await _fixture.Connection.UpsertRangeAsync(rows, populateIds: true, cancellationToken: Ct));
 
             Assert.Equal(ids, existing.Select(x => x.Uid));
             Assert.All(rows, x => Assert.True(x.Uid >= 5_000_000_000));
@@ -260,7 +258,7 @@ namespace Forget.Tests.Sqlite
             };
 
             GeneratedTypesRow[] rows = [.. Enumerable.Range(0, 12).Select(NewRow)];
-            await _fixture.Connection.UpsertRangeAsync(rows, true, 5, cancellationToken: Ct);
+            await _fixture.Connection.UpsertRangeAsync(rows, populateIds: true, cancellationToken: Ct);
 
             foreach (GeneratedTypesRow row in rows)
                 Assert.Equivalent(row, await _fixture.Connection.GetByIdAsync<GeneratedTypesRow>(row.Id, cancellationToken: Ct));
@@ -270,7 +268,7 @@ namespace Forget.Tests.Sqlite
             for (int i = 0; i < rows.Length; i++)
                 changed[i * 2].Id = rows[i].Id;
 
-            await _fixture.Connection.UpsertRangeAsync(changed, true, 5, cancellationToken: Ct);
+            await _fixture.Connection.UpsertRangeAsync(changed, populateIds: true, cancellationToken: Ct);
 
             Assert.Equal(rows.Select(x => x.Id), changed.Where((_, i) => i % 2 == 0).Select(x => x.Id));
             Assert.Equal(24, changed.Select(x => x.Id).Distinct().Count());
@@ -283,7 +281,7 @@ namespace Forget.Tests.Sqlite
         public async Task Upsert_WithAnUpsertKeyTheDatabaseGenerates_SetsTheIds()
         {
             GeneratedPublicIdRow[] rows = [.. Enumerable.Range(0, 6).Select(x => new GeneratedPublicIdRow { Name = NewName(), Stock = x })];
-            Assert.Equal(6, await _fixture.Connection.UpsertRangeAsync(rows, true, 4, cancellationToken: Ct));
+            Assert.Equal(6, await _fixture.Connection.UpsertRangeAsync(rows, populateIds: true, cancellationToken: Ct));
 
             GeneratedPublicIdRow[] saved = [.. rows.Select(x => _fixture.Connection.GetSingle<GeneratedPublicIdRow>(y => y.Name == x.Name))];
             Assert.Equal(saved.Select(x => x.Id), rows.Select(x => x.Id));
@@ -331,7 +329,7 @@ namespace Forget.Tests.Sqlite
         {
             UpsertProduct[] products = await NewProductsAsync(5);
 
-            foreach (DbCommandInfo command in _fixture.Connection.UpsertRangeCommands(products, true, 2))
+            foreach (DbCommandInfo command in _fixture.Connection.UpsertRangeCommands(products, populateIds: true))
                 await _fixture.Connection.ExecuteAsync(new CommandDefinition(command.Sql, command.Parameters, cancellationToken: Ct));
 
             foreach (UpsertProduct product in products)
@@ -345,7 +343,7 @@ namespace Forget.Tests.Sqlite
             await _fixture.Connection.InsertRangeAsync(existing, populateIds: true, cancellationToken: Ct);
             GeneratedPublicKeyRow[] rows = [new() { Name = NewName(), Stock = 1 }, new() { Name = existing[1].Name, Stock = 2 }, new() { Name = existing[0].Name, Stock = 3 }, new() { Name = NewName(), Stock = 4 }];
 
-            Assert.Equal(4, await _fixture.Connection.UpsertRangeAsync(rows, true, 3, cancellationToken: Ct));
+            Assert.Equal(4, await _fixture.Connection.UpsertRangeAsync(rows, populateIds: true, cancellationToken: Ct));
 
             Assert.Equal([existing[1].PublicId, existing[0].PublicId], [rows[1].PublicId, rows[2].PublicId]);
             Assert.All(rows, x =>

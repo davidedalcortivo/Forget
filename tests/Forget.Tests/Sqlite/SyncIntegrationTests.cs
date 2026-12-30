@@ -163,7 +163,7 @@ namespace Forget.Tests.Sqlite
             using SqliteConnection connection = new(_fixture.ConnectionString);
             Assert.Equal(ConnectionState.Closed, connection.State);
 
-            connection.LoadDbCache<SyncWidget>();
+            connection.LoadRuntimeCache<SyncWidget>();
             Assert.Equal(ConnectionState.Closed, connection.State);
 
             Assert.Equal(2, connection.InsertRange([NewWidget(360, "closed"), NewWidget(361, "closed")]));

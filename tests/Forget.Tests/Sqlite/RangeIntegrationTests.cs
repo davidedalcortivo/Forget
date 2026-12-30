@@ -74,18 +74,18 @@ namespace Forget.Tests.Sqlite
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public async Task AWriteThatFailsInALaterBatch_LeavesNothingOfItself(bool populateIds)
+        public async Task AWriteThatFailsInALaterRow_LeavesNothingOfItself(bool populateIds)
         {
             string prefix = $"LATER-{populateIds}";
             UpsertProduct[] failing = NewProducts(prefix, 7);
             failing[6].Name = null!;
 
-            await Assert.ThrowsAsync<SqliteException>(() => _fixture.Connection.InsertRangeAsync(failing, populateIds, batchSize: 2, cancellationToken: Ct));
-            Assert.Throws<SqliteException>(() => _fixture.Connection.UpsertRange(failing, populateIds, batchSize: 3));
+            await Assert.ThrowsAsync<SqliteException>(() => _fixture.Connection.InsertRangeAsync(failing, populateIds, cancellationToken: Ct));
+            Assert.Throws<SqliteException>(() => _fixture.Connection.UpsertRange(failing, populateIds));
 
             using (SqliteTransaction transaction = _fixture.Connection.BeginTransaction())
             {
-                await Assert.ThrowsAsync<SqliteException>(() => _fixture.Connection.InsertRangeAsync(failing, populateIds, batchSize: 2, transaction: transaction, cancellationToken: Ct));
+                await Assert.ThrowsAsync<SqliteException>(() => _fixture.Connection.InsertRangeAsync(failing, populateIds, transaction: transaction, cancellationToken: Ct));
                 transaction.Commit();
             }
 
@@ -93,33 +93,26 @@ namespace Forget.Tests.Sqlite
             Assert.Equal(0, await CountAsync(prefix));
         }
 
-        [Theory]
-        [InlineData(0)]
-        [InlineData(1)]
-        [InlineData(3)]
-        [InlineData(500)]
-        public async Task EveryBatchSize_WritesTheSameRows(int batchSize)
+        [Fact]
+        public async Task EveryWrite_WritesARowForEachEntity()
         {
-            string prefix = $"BATCH-{batchSize}";
+            const string prefix = "ROWS";
             UpsertProduct[] products = NewProducts(prefix, 7);
 
-            Assert.Equal(7, await _fixture.Connection.InsertRangeAsync(products, true, batchSize, cancellationToken: Ct));
+            Assert.Equal(7, await _fixture.Connection.InsertRangeAsync(products, populateIds: true, cancellationToken: Ct));
             Assert.All(products, x => Assert.Equal(x.Sku, _fixture.Connection.GetById<UpsertProduct>(x.Id)!.Sku));
 
             foreach (UpsertProduct product in products)
                 product.Stock += 100;
 
-            Assert.Equal(7, _fixture.Connection.UpdateRange(products, batchSize));
-            Assert.Equal(8, await _fixture.Connection.UpsertRangeAsync([.. products, .. NewProducts($"{prefix}-NEW", 1)], batchSize: batchSize, cancellationToken: Ct));
+            Assert.Equal(7, _fixture.Connection.UpdateRange(products));
+            Assert.Equal(8, await _fixture.Connection.UpsertRangeAsync([.. products, .. NewProducts($"{prefix}-NEW", 1)], cancellationToken: Ct));
             Assert.Equal(8, await CountAsync(prefix));
             Assert.Equal(7, await _fixture.Connection.CountAsync<UpsertProduct>(x => x.Sku.StartsWith(prefix) && x.Stock >= 100, cancellationToken: Ct));
         }
 
-        [Theory]
-        [InlineData(0)]
-        [InlineData(2)]
-        [InlineData(500)]
-        public void EachRow_IsPreparedWhenItIsTimeToWriteIt_WhateverTheBatchSize(int batchSize)
+        [Fact]
+        public void EachRow_IsPreparedWhenItIsTimeToWriteIt()
         {
             using SqliteConnection connection = new("Data Source=:memory:");
             List<int> prepared = [];
@@ -136,30 +129,27 @@ namespace Forget.Tests.Sqlite
                 CREATE TRIGGER "CountedRowInsert" AFTER INSERT ON "CountedRow" BEGIN SELECT note_insert(); END;
                 """);
 
-            Assert.Equal(5, connection.InsertRange(Enumerable.Range(1, 5).Select(x => new CountedRow { Id = x, Name = $"name {x}" }), batchSize: batchSize));
+            Assert.Equal(5, connection.InsertRange(Enumerable.Range(1, 5).Select(x => new CountedRow { Id = x, Name = $"name {x}" })));
             Assert.Equal([1, 2, 3, 4, 5], prepared);
         }
 
         [Fact]
-        public void TheCommandsOfAWrite_AreOnePerEntity_WhateverTheBatchSize()
+        public void TheCommandsOfAWrite_AreOnePerEntity()
         {
             UpsertProduct[] products = NewProducts("COMMANDS", 5);
 
-            foreach (int batchSize in new[] { 0, 2, 500 })
+            foreach (IReadOnlyList<DbCommandInfo> commands in new[]
             {
-                foreach (IReadOnlyList<DbCommandInfo> commands in new[]
-                {
-                    _fixture.Connection.UpdateRangeCommands(products, batchSize),
-                    _fixture.Connection.InsertRangeCommands(products, batchSize: batchSize),
-                    _fixture.Connection.InsertRangeCommands(products, true, batchSize),
-                    _fixture.Connection.UpsertRangeCommands(products, batchSize: batchSize),
-                    _fixture.Connection.UpsertRangeCommands(products, true, batchSize)
-                })
-                {
-                    Assert.Equal(5, commands.Count);
-                    Assert.All(commands, x => Assert.Same(commands[0].Sql, x.Sql));
-                    Assert.Equal(products.Select(x => x.Name), commands.Select(x => x.Parameters!.Get<string>("Name")));
-                }
+                _fixture.Connection.UpdateRangeCommands(products),
+                _fixture.Connection.InsertRangeCommands(products),
+                _fixture.Connection.InsertRangeCommands(products, populateIds: true),
+                _fixture.Connection.UpsertRangeCommands(products),
+                _fixture.Connection.UpsertRangeCommands(products, populateIds: true)
+            })
+            {
+                Assert.Equal(5, commands.Count);
+                Assert.All(commands, x => Assert.Same(commands[0].Sql, x.Sql));
+                Assert.Equal(products.Select(x => x.Name), commands.Select(x => x.Parameters!.Get<string>("Name")));
             }
         }
 

@@ -18,26 +18,6 @@ namespace Forget.MySql.Extensions
     public static partial class DbConnectionExtensions
     {
         /// <summary>
-        /// Ensures the SQL command cache and any database-derived metadata for <typeparamref name="TEntity"/> are
-        /// loaded, synchronously.
-        /// </summary>
-        /// <typeparam name="TEntity">The entity type to load the cache for.</typeparam>
-        /// <param name="connection">The connection used to load the cache.</param>
-        /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
-        /// <remarks>
-        /// For MySQL, this does no additional work beyond what
-        /// <see cref="LoadRuntimeCache{TEntity}(MySqlConnection)"/> already does, since the MySQL provider does not
-        /// need to read metadata from the database. This method exists for parity with the other providers,
-        /// some of which do use it to preload that metadata; calling either method is equivalent for MySQL.
-        /// </remarks>
-        /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
-        public static void LoadDbCache<TEntity>(this MySqlConnection connection, int? commandTimeout = null) where TEntity : class
-        {
-            DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            DbExecutionStrategy.Instance.LoadDbCacheImplAsync<TEntity>(connection, true, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
-        }
-
-        /// <summary>
         /// Retrieves every <typeparamref name="TEntity"/> row, synchronously.
         /// </summary>
         /// <typeparam name="TEntity">The entity type to query.</typeparam>

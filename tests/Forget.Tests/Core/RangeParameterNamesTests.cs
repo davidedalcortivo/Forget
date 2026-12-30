@@ -43,9 +43,9 @@ namespace Forget.Tests.Core
             AssertSameSql(_mySql.UpdateRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_mySql.InsertRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_mySql.UpsertRangeCommands(widgets, batchSize: 10), 3);
-            AssertSameSql(_sqlite.UpdateRangeCommands(widgets, batchSize: 10), 30);
-            AssertSameSql(_sqlite.InsertRangeCommands(widgets, batchSize: 10), 30);
-            AssertSameSql(_sqlite.UpsertRangeCommands(widgets, batchSize: 10), 30);
+            AssertSameSql(_sqlite.UpdateRangeCommands(widgets), 30);
+            AssertSameSql(_sqlite.InsertRangeCommands(widgets), 30);
+            AssertSameSql(_sqlite.UpsertRangeCommands(widgets), 30);
             AssertSameSql(_sqlServer.UpdateRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_sqlServer.InsertRangeCommands(widgets, batchSize: 10), 3);
             AssertSameSql(_sqlServer.UpsertRangeCommands(widgets, batchSize: 10), 3);

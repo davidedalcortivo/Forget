@@ -947,10 +947,6 @@ namespace Forget.Sqlite.Extensions
         /// <typeparam name="TEntity">The entity type to update.</typeparam>
         /// <param name="connection">The connection used to build the commands.</param>
         /// <param name="entities">The entities whose current property values are written back to their rows.</param>
-        /// <param name="batchSize">
-        /// Not used here: SQLite runs inside the application, so each entity has its own command, which is faster than
-        /// grouping them.
-        /// </param>
         /// <returns>
         /// The <see cref="DbCommandInfo"/> instances for the update, one per entity, in the order of
         /// <paramref name="entities"/>.
@@ -958,10 +954,10 @@ namespace Forget.Sqlite.Extensions
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
+        public static IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return [.. DbCommandStrategy.Instance.UpdateRangeCommands(connection, entities, batchSize, 0)];
+            return [.. DbCommandStrategy.Instance.UpdateRangeCommands(connection, entities, 0, 0)];
         }
 
         /// <summary>
@@ -974,10 +970,6 @@ namespace Forget.Sqlite.Extensions
         /// <see langword="true"/> to build commands that also return the key the database generates for each entity, in
         /// the order of <paramref name="entities"/>, as <c>InsertRange</c> does to set it on them. It requires the key to
         /// be marked with <see cref="DatabaseGeneratedAttribute"/> and to have a setter.
-        /// </param>
-        /// <param name="batchSize">
-        /// Not used here: SQLite runs inside the application, so each entity has its own command, which is faster than
-        /// grouping them.
         /// </param>
         /// <returns>
         /// The <see cref="DbCommandInfo"/> instances for the insert, one per entity, in the order of
@@ -995,10 +987,10 @@ namespace Forget.Sqlite.Extensions
         /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
         /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
+        public static IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities, bool populateIds = false) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return [.. DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, populateIds, batchSize, 0)];
+            return [.. DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, populateIds, 0, 0)];
         }
 
         /// <summary>
@@ -1115,10 +1107,6 @@ namespace Forget.Sqlite.Extensions
         /// inserted or updated, in the order of <paramref name="entities"/>, as <c>UpsertRange</c> does to set it on them.
         /// It requires the key to be marked with <see cref="DatabaseGeneratedAttribute"/> and to have a setter.
         /// </param>
-        /// <param name="batchSize">
-        /// Not used here: SQLite runs inside the application, so each entity has its own command, which is faster than
-        /// grouping them.
-        /// </param>
         /// <returns>
         /// The <see cref="DbCommandInfo"/> instances for the upsert, one per entity, in the order of
         /// <paramref name="entities"/>.
@@ -1151,10 +1139,10 @@ namespace Forget.Sqlite.Extensions
         /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
         /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
+        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this SqliteConnection connection, IEnumerable<TEntity> entities, bool populateIds = false) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return [.. DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, batchSize, 0)];
+            return [.. DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, 0, 0)];
         }
 
         /// <summary>

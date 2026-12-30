@@ -128,7 +128,7 @@ namespace Forget.Tests.Sqlite
             await _fixture.Connection.InsertAsync(NewWidget(421), cancellationToken: Ct);
 
             // One row per round trip: the first (420) is fine, the second (421) is a duplicate key.
-            await Assert.ThrowsAnyAsync<DbException>(() => _fixture.Connection.InsertRangeAsync([NewWidget(420), NewWidget(421)], batchSize: 1, cancellationToken: Ct));
+            await Assert.ThrowsAnyAsync<DbException>(() => _fixture.Connection.InsertRangeAsync([NewWidget(420), NewWidget(421)], cancellationToken: Ct));
 
             Assert.Null(await _fixture.Connection.GetByIdAsync<Widget>(420, cancellationToken: Ct));
             Assert.NotNull(await _fixture.Connection.GetByIdAsync<Widget>(421, cancellationToken: Ct));

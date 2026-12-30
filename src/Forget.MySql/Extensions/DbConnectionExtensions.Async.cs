@@ -13,29 +13,6 @@ namespace Forget.MySql.Extensions
     public static partial class DbConnectionExtensions
     {
         /// <summary>
-        /// Ensures the SQL command cache and any database-derived metadata for <typeparamref name="TEntity"/> are
-        /// loaded, asynchronously.
-        /// </summary>
-        /// <typeparam name="TEntity">The entity type to load the cache for.</typeparam>
-        /// <param name="connection">The connection used to load the cache.</param>
-        /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
-        /// <param name="cancellationToken">A token that can be used to cancel the operation.</param>
-        /// <returns>A task that represents the asynchronous operation.</returns>
-        /// <remarks>
-        /// For MySQL, this does no additional work beyond what
-        /// <see cref="LoadRuntimeCache{TEntity}(MySqlConnection)"/> already does, since the MySQL provider does not
-        /// need to read metadata from the database. This method exists for parity with the other providers,
-        /// some of which do use it to preload that metadata; calling either method is equivalent for MySQL.
-        /// </remarks>
-        /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
-        /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
-        public static async Task LoadDbCacheAsync<TEntity>(this MySqlConnection connection, int? commandTimeout = null, CancellationToken cancellationToken = default) where TEntity : class
-        {
-            DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            await DbExecutionStrategy.Instance.LoadDbCacheImplAsync<TEntity>(connection, false, commandTimeout, cancellationToken).ConfigureAwait(false);
-        }
-
-        /// <summary>
         /// Retrieves every <typeparamref name="TEntity"/> row, asynchronously.
         /// </summary>
         /// <typeparam name="TEntity">The entity type to query.</typeparam>

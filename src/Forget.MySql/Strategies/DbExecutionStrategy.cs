@@ -3,7 +3,7 @@
 
 namespace Forget.MySql.Strategies
 {
-    internal sealed partial class DbExecutionStrategy : BaseDbExecutionStrategy<DbCommandStrategy>
+    internal sealed class DbExecutionStrategy : BaseDbExecutionStrategy<DbCommandStrategy>
     {
         public static DbExecutionStrategy Instance { get; } = new(DbCommandStrategy.Instance);
 

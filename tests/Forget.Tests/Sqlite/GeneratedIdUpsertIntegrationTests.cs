@@ -162,7 +162,7 @@ namespace Forget.Tests.Sqlite
             existing[0].Name = $"{prefix}-c";
             GeneratedLongRow[] rows = [existing[0], new() { Name = $"{prefix}-d" }, existing[1], new() { Name = $"{prefix}-e" }, new() { Uid = -1, Name = $"{prefix}-f" }];
 
-            Assert.Equal(5, await _fixture.Connection.UpsertRangeAsync(rows, batchSize: 2, cancellationToken: Ct));
+            Assert.Equal(5, await _fixture.Connection.UpsertRangeAsync(rows, cancellationToken: Ct));
 
             IReadOnlyList<GeneratedLongRow> saved = await _fixture.Connection.GetAllAsync<GeneratedLongRow>(x => x.Name.StartsWith(prefix), sortDescriptors: [new(x => x.Name)], cancellationToken: Ct);
             Assert.Equal(["b", "c", "d", "e", "f"], saved.Select(x => x.Name[^1..]));
@@ -181,7 +181,7 @@ namespace Forget.Tests.Sqlite
             Assert.All([commands[0], commands[2], commands[4]], x => Assert.StartsWith("INSERT", x.Sql));
             Assert.All([commands[1], commands[3]], x => Assert.StartsWith("UPDATE", x.Sql));
             Assert.All([commands[1], commands[3]], x => Assert.Contains("WHERE NOT EXISTS", x.Sql));
-            Assert.Equal(5, _fixture.Connection.UpsertRangeCommands(rows, batchSize: 2).Count);
+            Assert.Equal(5, _fixture.Connection.UpsertRangeCommands(rows).Count);
         }
 
         [Fact]

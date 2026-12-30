@@ -57,7 +57,7 @@ namespace Forget.Tests.Sqlite
         [Fact]
         public async Task UpdateRangeAsync_WithPropertiesWhoseNamesDifferByTrailingDigits_WritesEveryRowItsOwnValues()
         {
-            await _fixture.Connection.InsertRangeAsync(RowsFrom(200, "before"), batchSize: 10, cancellationToken: Ct);
+            await _fixture.Connection.InsertRangeAsync(RowsFrom(200, "before"), cancellationToken: Ct);
             ParameterNameRow[] rows = RowsFrom(200, "update");
 
             await _fixture.Connection.UpdateRangeAsync(rows, cancellationToken: Ct);
@@ -68,7 +68,7 @@ namespace Forget.Tests.Sqlite
         [Fact]
         public async Task UpsertRangeAsync_WithPropertiesWhoseNamesDifferByTrailingDigits_WritesEveryRowItsOwnValues()
         {
-            await _fixture.Connection.InsertRangeAsync(RowsFrom(300, "before")[..12], batchSize: 10, cancellationToken: Ct);
+            await _fixture.Connection.InsertRangeAsync(RowsFrom(300, "before")[..12], cancellationToken: Ct);
             ParameterNameRow[] rows = RowsFrom(300, "upsert");
 
             await _fixture.Connection.UpsertRangeAsync(rows, cancellationToken: Ct);
