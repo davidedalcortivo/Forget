@@ -107,6 +107,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   database computes and, in an upsert with a `[UpsertKey]`, the generated identifier. On SQL Server, which has a limit on
   the parameters of a command, an `UpsertRange` of 2,000 rows with both went from about 88 to 74 ms.
 - `GetByIdRange` on a closed connection opens it once, and not once for every command.
+- README: a new "Methods" section lists every method with what it takes and an example, the filters by property name list
+  every operator, and "Working with AI agents" has a few lines to copy into the `AGENTS.md` or `CLAUDE.md` of a project,
+  so that a coding agent uses Forget there.
 
 ### Removed
 
