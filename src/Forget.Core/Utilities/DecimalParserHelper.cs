@@ -106,17 +106,11 @@ namespace Forget.Core.Utilities
             string result;
 
             if (newDecimalIndex <= 0)
-            {
                 result = "0." + new string('0', -newDecimalIndex) + digits;
-            }
             else if (newDecimalIndex >= digits.Length)
-            {
                 result = digits + new string('0', newDecimalIndex - digits.Length);
-            }
             else
-            {
                 result = digits.Insert(newDecimalIndex, ".");
-            }
 
             result = result.TrimStart('0');
 
@@ -141,7 +135,7 @@ namespace Forget.Core.Utilities
             if (isNegative)
                 s = s[1..];
 
-            string[] parts = s.Split(".");
+            string[] parts = s.Split('.');
             string integerPart = parts[0].TrimStart('0');
             string fractionalPart = parts.Length > 1 ? parts[1] : string.Empty;
 
@@ -173,25 +167,25 @@ namespace Forget.Core.Utilities
 
                     if (i < 0)
                     {
-                        char[] interaChars = integerPart.ToCharArray();
-                        int j = interaChars.Length - 1;
+                        char[] integerArray = integerPart.ToCharArray();
+                        int j = integerArray.Length - 1;
 
                         while (j >= 0)
                         {
-                            if (interaChars[j] < '9')
+                            if (integerArray[j] < '9')
                             {
-                                interaChars[j]++;
+                                integerArray[j]++;
                                 break;
                             }
 
-                            interaChars[j] = '0';
+                            integerArray[j] = '0';
                             j--;
                         }
 
                         if (j < 0)
-                            integerPart = "1" + new string(interaChars);
+                            integerPart = "1" + new string(integerArray);
                         else
-                            integerPart = new string(interaChars);
+                            integerPart = new string(integerArray);
                     }
                 }
 

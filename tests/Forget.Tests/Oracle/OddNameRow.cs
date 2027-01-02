@@ -7,8 +7,8 @@ namespace Forget.Tests.Oracle
     /// A table, schema and columns whose names Oracle only accepts between double quotes: spaces, an accented letter,
     /// <c>#</c> and <c>$</c>, a leading digit or underscore, a backslash, a dot, and <c>@</c>, <c>:</c>, <c>?</c> and
     /// <c>$</c>, which the driver must not take for parameters. Oracle refuses a double quote in any name. The table also
-    /// has a column the entity does not map, whose name holds a tab: the cast discovery reads every column of the table
-    /// and returns their names as JSON, so a backslash or a control character has to be escaped there.
+    /// has a column the entity does not map, whose name holds a tab, because Forget reads the names and the types of
+    /// every column of the table.
     /// </summary>
     [Table("Order Details", Schema = "Odd Schema#1")]
     internal sealed class OddNameRow

@@ -115,10 +115,10 @@ namespace Forget.Core.Utilities
 
         private static bool IsTranslatedFunction(Expression expr)
         {
-            return expr is MethodCallExpression { Object: not null, Arguments.Count: 0 } call
-                && (call.Method.Name == nameof(ToString)
-                    || call.Method.DeclaringType == typeof(string)
-                    && call.Method.Name is nameof(string.ToLower) or nameof(string.ToLowerInvariant) or nameof(string.ToUpper) or nameof(string.ToUpperInvariant));
+            return expr is MethodCallExpression { Object: not null, Arguments.Count: 0 } call &&
+                (call.Method.Name == nameof(ToString) ||
+                call.Method.DeclaringType == typeof(string) &&
+                call.Method.Name is nameof(string.ToLower) or nameof(string.ToLowerInvariant) or nameof(string.ToUpper) or nameof(string.ToUpperInvariant));
         }
 
         private static bool IsStringEquals(MethodCallExpression m)
@@ -167,9 +167,9 @@ namespace Forget.Core.Utilities
 
         private static MemberExpression? NullableColumn(Expression expr)
         {
-            return expr is MemberExpression { Expression: MemberExpression { Expression: ParameterExpression } column } member
-                && member.Member.DeclaringType is { IsGenericType: true } declaring
-                && declaring.GetGenericTypeDefinition() == typeof(Nullable<>)
+            return expr is MemberExpression { Expression: MemberExpression { Expression: ParameterExpression } column } member &&
+                member.Member.DeclaringType is { IsGenericType: true } declaring &&
+                declaring.GetGenericTypeDefinition() == typeof(Nullable<>)
                 ? column
                 : null;
         }
@@ -179,11 +179,11 @@ namespace Forget.Core.Utilities
             Expression hasValue = node.Left is MemberExpression { Member.Name: nameof(Nullable<int>.HasValue) } ? node.Left : node.Right;
             Expression other = ReferenceEquals(hasValue, node.Left) ? node.Right : node.Left;
 
-            if (hasValue is not MemberExpression { Member.Name: nameof(Nullable<int>.HasValue) }
-                || NullableColumn(hasValue) is not { } column
-                || DependsOnEntity(other)
-                || !TryEval(other, out object? value)
-                || value is not bool expected)
+            if (hasValue is not MemberExpression { Member.Name: nameof(Nullable<int>.HasValue) } ||
+                NullableColumn(hasValue) is not { } column ||
+                DependsOnEntity(other) ||
+                !TryEval(other, out object? value) ||
+                value is not bool expected)
                 return false;
 
             string sql = RenderColumn(column);
@@ -219,7 +219,7 @@ namespace Forget.Core.Utilities
 
         protected override Expression VisitUnary(UnaryExpression node)
         {
-            if (node.NodeType == ExpressionType.Not && 
+            if (node.NodeType == ExpressionType.Not &&
                 node.Operand is MemberExpression member &&
                 member.Expression is ParameterExpression &&
                 member.Type == typeof(bool))
@@ -454,7 +454,7 @@ namespace Forget.Core.Utilities
                 return m;
             }
 
-            if (m.Method.Name is "Contains" or "StartsWith" or "EndsWith")
+            if (m.Method.Name is nameof(string.Contains) or nameof(string.StartsWith) or nameof(string.EndsWith))
             {
                 if (m.Arguments.Count is not (1 or 2))
                     throw new NotSupportedException($"Unsupported {m.Method.Name} overload '{m}'.");
@@ -478,9 +478,9 @@ namespace Forget.Core.Utilities
 
                 string pat = m.Method.Name switch
                 {
-                    "Contains" => _ctx.SqlDialectStrategy.Concat("'%'", pp, "'%'"),
-                    "StartsWith" => _ctx.SqlDialectStrategy.Concat(pp, "'%'"),
-                    "EndsWith" => _ctx.SqlDialectStrategy.Concat("'%'", pp),
+                    nameof(string.Contains) => _ctx.SqlDialectStrategy.Concat("'%'", pp, "'%'"),
+                    nameof(string.StartsWith) => _ctx.SqlDialectStrategy.Concat(pp, "'%'"),
+                    nameof(string.EndsWith) => _ctx.SqlDialectStrategy.Concat("'%'", pp),
                     _ => throw new NotSupportedException($"Unsupported method '{m.Method.Name}'.")
                 };
 
@@ -609,67 +609,10 @@ namespace Forget.Core.Utilities
             if (raw is not IEnumerable coll)
                 throw new NotSupportedException("Contains requires an IEnumerable source.");
 
-            List<object> values = coll is ICollection collection ? new(collection.Count) : [];
-            bool hasNull = false;
-
-            foreach (object? item in coll)
-            {
-                if (item is null) hasNull = true;
-                else values.Add(item);
-            }
-
             Expression element = m.Object is not null ? m.Arguments[0] : m.Arguments[1];
             string colSql = ExtractSql(element);
 
-            if (values.Count == 0 && !hasNull)
-            {
-                _ctx.SqlBuffer.Append("(1 = 0)");
-                return m;
-            }
-
-            List<string> parts = [];
-            int conditionCount = 0;
-
-            if (hasNull)
-            {
-                parts.Add($"({_ctx.SqlDialectStrategy.IsNull(colSql)})");
-                conditionCount++;
-            }
-
-            if (values.Count > 0)
-            {
-                Type valueType = values[0].GetType();
-
-                if (values.Any(x => x.GetType() != valueType))
-                {
-                    string p = _ctx.SqlDialectStrategy.BindsListsAsArrays ? _ctx.AddParameterList(values) : _ctx.AddParameter(values.ToArray());
-                    parts.Add($"({_ctx.SqlDialectStrategy.In(colSql, p, true)})");
-                }
-                else
-                {
-                    Type type = valueType.IsEnum ? Enum.GetUnderlyingType(valueType) : valueType;
-
-                    if (type == typeof(byte))
-                        type = typeof(short);
-
-                    bool convert = type != valueType;
-                    Array array = Array.CreateInstance(type, values.Count);
-
-                    for (int i = 0; i < values.Count; i++)
-                        array.SetValue(convert ? Convert.ChangeType(values[i], type) : values[i], i);
-
-                    string p = _ctx.AddParameter(array);
-                    parts.Add($"({_ctx.SqlDialectStrategy.In(colSql, p, false)})");
-                }
-                
-                conditionCount++;
-            }
-
-            if (conditionCount > 1)
-                _ctx.SqlBuffer.Append($"({string.Join(" OR ", parts)})");
-            else
-                _ctx.SqlBuffer.Append(string.Join(" OR ", parts));
-
+            _ctx.SqlBuffer.Append(_ctx.RenderIn(colSql, coll));
             return m;
         }
     }

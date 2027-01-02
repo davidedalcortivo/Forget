@@ -1,9 +1,10 @@
-﻿using Forget.Core.Abstractions.Strategies;
+﻿using Dapper;
+using Forget.Core.Abstractions.Strategies;
 using Forget.Core.Caching;
 using Forget.Core.Models;
-using Forget.Core.Utilities;
-using System.Collections.Immutable;
-using System.Data.Common;
+using Forget.Oracle.Utilities;
+using Oracle.ManagedDataAccess.Client;
+using System.Data;
 using System.Reflection;
 using System.Text;
 
@@ -12,62 +13,57 @@ namespace Forget.Oracle.Strategies
 {
     internal sealed partial class DbCommandStrategy : BaseDbCommandStrategy<SqlBuilderStrategy>
     {
-        private List<DbCommandInfo> BuildUpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, IReadOnlyList<PropertyInfo> properties, int batchSize, SqlTemplate sqlTemplate, string indentation) where TEntity : class
+        private static readonly HashSet<Type> _textPropertyTypes = [typeof(byte[]), typeof(char), typeof(char?), typeof(string)];
+
+        private static bool IsText(PropertyInfo property, DbColumnInfo column)
         {
-            ArgumentNullException.ThrowIfNull(entities);
+            return _textPropertyTypes.Contains(property.PropertyType) && column.DataType!.Contains("CHAR", StringComparison.Ordinal);
+        }
 
-            TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
+        private string RenderCastParameter(PropertyInfo property, DbColumnInfo column)
+        {
+            string parameter = SqlDialectStrategy.RenderParameter(SqlDialectStrategy.GetParameterName(property.Name));
+            return IsText(property, column) ? parameter : Strategies.SqlDialectStrategy.RenderCast(parameter, column.DataType!);
+        }
 
-            if (entityArray.Length == 0)
-                return [];
-
-            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
-
-            string connectionId = SqlDialectStrategy.GetConnectionId(connection);
-            IDictionary<string, DbColumnInfo> columns = DbColumnInfoCache<TEntity>.GetDictValue(connectionId);
-
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (start, end, parameters) =>
+        private static Action<IDbCommand, IDbDataParameter[][]> CreateArrayBinder(IReadOnlyList<PropertyInfo> properties, DbColumnInfo[] columns, bool useLobs)
+        {
+            OracleDbType?[] fixedLengthTypes = [.. columns.Select((x, i) => x.DataType switch
             {
-                StringBuilder sqlBuffer = new();
+                string dataType when IsText(properties[i], x) && dataType.StartsWith("CHAR(", StringComparison.Ordinal) => OracleDbType.Char,
+                string dataType when IsText(properties[i], x) && dataType.StartsWith("NCHAR(", StringComparison.Ordinal) => OracleDbType.NChar,
+                _ => (OracleDbType?)null
+            })];
 
-                for (int j = start; j < end; j++)
-                {
-                    sqlBuffer.Append(indentation);
-                    sqlBuffer.Append("SELECT ");
+            return (command, arrays) => CommandHelper.BindArrays(command, arrays, fixedLengthTypes, useLobs);
+        }
 
-                    for (int k = 0; k < properties.Count; k++)
-                    {
-                        PropertyInfo property = properties[k];
-                        string propertyName = property.Name;
-                        string parameterName = $"{propertyName}_{j}";
-                        object? parameterValue = propertyGettersByPropertyName[propertyName](entityArray[j]);
-                        DbColumnInfo column = columns[columnNamesByPropertyName[propertyName]];
+        private void AddGeneratedIdParameter<TEntity>(DynamicParameters parameters) where TEntity : class
+        {
+            AddGeneratedIdParameter(parameters, SqlTranslationContext.GeneratedIdParameterName, EntityInfoCache<TEntity>.IdProperty.PropertyType);
+        }
 
-                        if (column.IsCastable ?? false)
-                            sqlBuffer.Append(column.CastExpression!.Replace(SqlDialectStrategy.Placeholder, SqlDialectStrategy.RenderParameter(parameterName)));
-                        else
-                            sqlBuffer.Append(SqlDialectStrategy.RenderParameter(parameterName));
+        protected override DynamicParameters CreateRangeParameters()
+        {
+            return new IndexedDynamicParameters(x =>
+            {
+                CommandHelper.AlignParameters(x);
+                CommandHelper.BindByPosition(x);
+            });
+        }
 
-                        parameters.Add(parameterName, parameterValue);
+        protected override void RenderGeneratedIdUpsertSql<TEntity>(StringBuilder sqlBuffer, DynamicParameters parameters, TEntity entity, int row) where TEntity : class
+        {
+            string idParameterName = $"{SqlTranslationContext.GeneratedIdParameterName}_{row}";
+            string idParameter = SqlDialectStrategy.RenderParameter(idParameterName);
 
-                        sqlBuffer.Append(" AS ");
-                        sqlBuffer.Append(SqlDialectStrategy.RenderIdentifier(column.Name));
-                        sqlBuffer.AppendSeparator(k, properties.Count, true);
-                    }
+            if (row == 0)
+                parameters.Add(SqlTranslationContext.AffectedRowsParameterName, null, DbType.Int32, ParameterDirection.Output);
 
-                    sqlBuffer.Append(" FROM DUAL");
+            AddGeneratedIdParameter(parameters, idParameterName, EntityInfoCache<TEntity>.IdProperty.PropertyType);
+            (StringBuilder updateBuffer, StringBuilder updateKeyBuffer, StringBuilder insertBuffer, _) = RenderUpdateInsertParameters(parameters, entity, $"_{row}", "        ", "            ");
 
-                    if (j < end - 1)
-                    {
-                        sqlBuffer.AppendLine();
-                        sqlBuffer.Append(indentation);
-                        sqlBuffer.AppendLine("UNION ALL");
-                    }
-                }
-
-                return sqlTemplate.Render(sqlBuffer);
-            }, string.Empty, string.Empty);
+            SqlBuilderCache<TEntity, SqlBuilderStrategy>.GeneratedIdUpsertSql.RenderTo(sqlBuffer, updateBuffer, updateKeyBuffer, idParameter, insertBuffer, idParameter);
         }
     }
 }

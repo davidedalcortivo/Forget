@@ -1,18 +1,16 @@
+using Dapper;
 using Forget.Core.Models;
 using Oracle.ManagedDataAccess.Client;
-using Oracle.ManagedDataAccess.Types;
-using System.Data;
-using System.Text.Json;
 
 
 namespace Forget.Tests.Oracle
 {
     /// <summary>
-    /// Runs the cast discovery over every Oracle column type at once, without an entity per type: creates a table
-    /// with one column of each type, runs the same PL/SQL block Forget runs against it, builds a table out of each
-    /// discovered cast (<c>CREATE TABLE AS SELECT</c>) and compares the column Oracle derives from that cast with the
-    /// column the cast was discovered for. A cast that changes the type, the precision, the scale or the length of
-    /// what it wraps would round, pad or truncate the value on its way into the column.
+    /// Checks the conversion of every Oracle column type at once, without an entity per type: creates a table with one
+    /// column of each type, reads the types with the same query Forget runs, builds a table out of the conversion to
+    /// each of them (<c>CREATE TABLE AS SELECT</c>) and compares the column Oracle derives from it with the original
+    /// one. A conversion that changes the type, the precision, the scale or the length of what it wraps would round,
+    /// pad or truncate the value on its way into the column.
     /// </summary>
     [Collection(OracleCollection.Name)]
     public class CastFidelityIntegrationTests
@@ -20,7 +18,8 @@ namespace Forget.Tests.Oracle
         private enum Fit
         {
             Exact,
-            MayBeWider
+            MayBeWider,
+            NotConverted
         }
 
         private readonly record struct Shape(string Type, int Length, int? Precision, int? Scale, int CharLength);
@@ -44,7 +43,7 @@ namespace Forget.Tests.Oracle
             ("VARCHAR2(50)", Fit.Exact),
             ("VARCHAR2(50 CHAR)", Fit.MayBeWider),
             ("NVARCHAR2(20)", Fit.MayBeWider),
-            ("RAW(16)", Fit.Exact),
+            ("RAW(16)", Fit.NotConverted),
             ("CLOB", Fit.Exact),
             ("NCLOB", Fit.Exact),
             ("BLOB", Fit.Exact),
@@ -55,8 +54,8 @@ namespace Forget.Tests.Oracle
             ("TIMESTAMP(6) WITH LOCAL TIME ZONE", Fit.Exact),
             ("INTERVAL YEAR(2) TO MONTH", Fit.Exact),
             ("INTERVAL DAY(2) TO SECOND(6)", Fit.Exact),
-            ("ROWID", Fit.Exact),
-            ("UROWID(100)", Fit.MayBeWider)
+            ("ROWID", Fit.NotConverted),
+            ("UROWID(100)", Fit.NotConverted)
         ];
 
         private readonly OracleFixture _fixture;
@@ -101,42 +100,32 @@ namespace Forget.Tests.Oracle
             return new Shape(type, reader.GetInt32(1), precision, scale, reader.GetInt32(4));
         }
 
-        private async Task<List<DbColumnInfo>> DiscoverAsync(string table)
+        private async Task<List<DbColumnInfo>> ReadColumnsAsync(string table)
         {
-            // The same call GetColumnsImplAsync makes: the discovery block, with the owner and table bound by name.
+            // The same call GetColumnsImplAsync makes, with the owner and table bound by name.
             string sql = Forget.Oracle.Strategies.SqlBuilderStrategy.Instance.GetColumnsSqlBuilder<Widget>().Render(":SchemaName", ":TableName");
-
-            await using OracleCommand command = _fixture.Connection.CreateCommand();
-            command.BindByName = true;
-            command.CommandText = sql;
-            command.Parameters.Add(new OracleParameter("SchemaName", OracleDbType.Varchar2, "dbo", ParameterDirection.Input));
-            command.Parameters.Add(new OracleParameter("TableName", OracleDbType.Varchar2, table, ParameterDirection.Input));
-
-            OracleParameter result = new("result", OracleDbType.Clob, ParameterDirection.Output);
-            command.Parameters.Add(result);
-            await command.ExecuteNonQueryAsync(Ct);
-
-            return JsonSerializer.Deserialize<List<DbColumnInfo>>(((OracleClob)result.Value).Value, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+            return [.. await _fixture.Connection.QueryAsync<DbColumnInfo>(new CommandDefinition(sql, new { SchemaName = "dbo", TableName = table }, cancellationToken: Ct))];
         }
 
         [Fact]
-        public async Task EveryDiscoveredCast_ProducesAColumnShapedLikeTheOneItWasDiscoveredFor()
+        public async Task EveryConversion_GivesAColumnShapedLikeTheOneItsTypeWasReadFrom()
         {
             string columns = string.Join(", ", ColumnTypes.Select((t, i) => $"\"c{i:D2}\" {t.Definition}"));
             await ExecuteAsync($"CREATE TABLE \"CastFidelity\" ({columns})");
 
-            List<DbColumnInfo> discovered = await DiscoverAsync("CastFidelity");
+            List<DbColumnInfo> read = await ReadColumnsAsync("CastFidelity");
             List<string> problems = [];
 
             for (int i = 0; i < ColumnTypes.Length; i++)
             {
                 (string definition, Fit fit) = ColumnTypes[i];
                 string name = $"c{i:D2}";
-                DbColumnInfo info = discovered.Single(c => c.Name == name);
+                string column = $"\"{name}\"";
+                string dataType = read.Single(c => c.Name == name).DataType!;
 
-                if (info.IsCastable != true)
+                if (Forget.Oracle.Strategies.SqlDialectStrategy.RenderCast(column, dataType) == column != (fit == Fit.NotConverted))
                 {
-                    problems.Add($"{definition}: no cast was discovered.");
+                    problems.Add($"{definition}: read as {dataType}, {(fit == Fit.NotConverted ? "must not" : "has to")} be converted.");
                     continue;
                 }
 
@@ -149,17 +138,20 @@ namespace Forget.Tests.Oracle
                     // Nothing to drop the first time around.
                 }
 
-                await ExecuteAsync($"CREATE TABLE \"CastFidelityCast\" AS SELECT {info.CastExpression!.Replace("{}", "NULL")} AS \"X\" FROM DUAL");
+                // TO_CHAR has the length of what it converts, so a text column has to be converted itself, not a null.
+                string value = definition.Contains("VARCHAR2") || fit == Fit.NotConverted ? column : "NULL";
+                string expression = Forget.Oracle.Strategies.SqlDialectStrategy.RenderCast(value, dataType);
+                await ExecuteAsync($"CREATE TABLE \"CastFidelityCast\" AS SELECT {expression} AS \"X\" FROM \"CastFidelity\"");
 
                 Shape original = await GetShapeAsync("CastFidelity", name);
                 Shape cast = await GetShapeAsync("CastFidelityCast", "X");
 
-                bool fits = fit == Fit.Exact
-                    ? original == cast
-                    : original.Type == cast.Type && cast.Length >= original.Length;
+                bool fits = fit == Fit.MayBeWider
+                    ? original.Type == cast.Type && cast.Length >= original.Length
+                    : original == cast;
 
                 if (!fits)
-                    problems.Add($"{definition}: {info.CastExpression} gives {cast}, expected {(fit == Fit.Exact ? "" : "at least ")}{original}.");
+                    problems.Add($"{definition}: {expression} gives {cast}, expected {(fit == Fit.MayBeWider ? "at least " : "")}{original}.");
             }
 
             Assert.True(problems.Count == 0, Environment.NewLine + string.Join(Environment.NewLine, problems));

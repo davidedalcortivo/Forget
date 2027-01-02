@@ -1,4 +1,4 @@
-namespace Forget.Core.Utilities
+﻿namespace Forget.Core.Utilities
 {
     internal static class TypedIdEqualityComparer<TKey>
     {

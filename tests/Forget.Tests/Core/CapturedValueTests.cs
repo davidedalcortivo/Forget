@@ -26,6 +26,15 @@ namespace Forget.Tests.Core
             public List<int> Ids { get; set; } = [1, 2, 3];
         }
 
+        private abstract class Person
+        {
+            public int Id { get; set; }
+        }
+
+        private sealed class Customer : Person { }
+
+        private sealed class Supplier : Person { }
+
         private static class StaticCriteria
         {
             public static int Id = 7;
@@ -356,6 +365,19 @@ namespace Forget.Tests.Core
                     : Format(value);
                 return $"{name}={text} ({value?.GetType().Name})";
             }));
+        }
+
+        [Fact]
+        public void APropertyOfABaseClass_IsReadFromEveryClassThatInheritsIt()
+        {
+            Customer customer = new() { Id = 7 };
+            Supplier supplier = new() { Id = 8 };
+
+            (_, DynamicParameters? first) = ExpressionTranslator<Widget>.Translate(Forget.SqlServer.Strategies.SqlDialectStrategy.Instance, w => w.Id == customer.Id);
+            (_, DynamicParameters? second) = ExpressionTranslator<Widget>.Translate(Forget.SqlServer.Strategies.SqlDialectStrategy.Instance, w => w.Id == supplier.Id);
+
+            Assert.Equal(7, first!.Get<int>("p_0"));
+            Assert.Equal(8, second!.Get<int>("p_0"));
         }
     }
 }

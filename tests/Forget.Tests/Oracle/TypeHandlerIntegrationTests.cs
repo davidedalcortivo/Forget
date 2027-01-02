@@ -1,5 +1,6 @@
 using Dapper;
 using Forget.Oracle.Extensions;
+using Oracle.ManagedDataAccess.Client;
 
 
 namespace Forget.Tests.Oracle
@@ -7,7 +8,7 @@ namespace Forget.Tests.Oracle
     /// <summary>
     /// Proves Forget stays compatible with a Dapper <see cref="SqlMapper.TypeHandler{T}"/> instead of mapping
     /// types itself: a custom type (<see cref="OracleToken"/>, stored as <c>RAW(16)</c>) works through single-row
-    /// and multi-row writes (the multi-row path is Forget's own <c>UNION ALL</c>/cast-discovery code), reads,
+    /// and multi-row writes (the multi-row path sends one array per column), reads,
     /// updates, and equality filters, with nothing but the handler Dapper documents for that.
     /// <para>
     /// Not covered on purpose: <c>list.Contains(r.Token)</c>. Dapper's own <c>IN</c> list expansion does not run
@@ -23,6 +24,7 @@ namespace Forget.Tests.Oracle
         static TypeHandlerIntegrationTests()
         {
             SqlMapper.AddTypeHandler(new OracleTokenHandler());
+            SqlMapper.AddTypeHandler(new OracleFlagHandler());
         }
 
         public TypeHandlerIntegrationTests(OracleFixture fixture)
@@ -96,5 +98,54 @@ namespace Forget.Tests.Oracle
             Assert.Equal([31], equal.Select(r => r.Id).ToList());
         }
 
+
+        [Fact]
+        public async Task ABooleanSentAsANumber_IsWrittenNextToNullsOfTheSameType()
+        {
+            await _fixture.Connection.LoadDbCacheAsync<FlagRow>(cancellationToken: Ct);
+            FlagRow[] rows = [.. Enumerable.Range(1, 30).Select(x => NewFlagRow(x, 0))];
+
+            Assert.Equal(30, await _fixture.Connection.InsertRangeAsync(rows, cancellationToken: Ct));
+            await AssertSavedAsync(rows);
+
+            rows = [.. Enumerable.Range(1, 30).Select(x => NewFlagRow(x, 1))];
+            Assert.Equal(30, await _fixture.Connection.UpdateRangeAsync(rows, cancellationToken: Ct));
+            await AssertSavedAsync(rows);
+
+            rows = [.. Enumerable.Range(1, 40).Select(x => NewFlagRow(x, 2))];
+            Assert.Equal(40, await _fixture.Connection.UpsertRangeAsync(rows, cancellationToken: Ct));
+            await AssertSavedAsync(rows);
+
+            await using OracleCommand command = _fixture.Connection.CreateCommand();
+            _fixture.Connection.UpsertRangeCommands(rows).Single().Parameters!.AddParameters(command);
+            OracleParameter[] flags = [.. command.Parameters.Cast<OracleParameter>().Where(x => x.ParameterName.StartsWith("Is", StringComparison.Ordinal))];
+
+            Assert.Equal(["IsActive", "IsVisible"], flags.Select(x => x.ParameterName));
+            Assert.All(flags, x => Assert.Equal(40, ((object[])x.Value).Length));
+            Assert.Contains(DBNull.Value, (object[])flags[1].Value);
+            Assert.All(flags, x => Assert.Equal(OracleDbType.Int16, x.OracleDbType));
+        }
+
+        private static FlagRow NewFlagRow(int id, int seed)
+        {
+            int kind = (id + seed) % 3;
+
+            return new()
+            {
+                Id = id,
+                IsActive = new OracleFlag(kind == 1),
+                IsVisible = kind == 0 ? null : new OracleFlag(kind == 1)
+            };
+        }
+
+        private async Task AssertSavedAsync(FlagRow[] rows)
+        {
+            Dictionary<int, FlagRow> saved = (await _fixture.Connection.GetAllAsync<FlagRow>(cancellationToken: Ct)).ToDictionary(x => x.Id);
+            OracleFlag visible = new(true);
+
+            Assert.Equal(rows.Length, saved.Count);
+            Assert.All(rows, x => Assert.Equal((x.IsActive, x.IsVisible), (saved[x.Id].IsActive, saved[x.Id].IsVisible)));
+            Assert.Equal(rows.Count(x => x.IsVisible == visible), await _fixture.Connection.CountAsync<FlagRow>(x => x.IsVisible == visible, cancellationToken: Ct));
+        }
     }
 }

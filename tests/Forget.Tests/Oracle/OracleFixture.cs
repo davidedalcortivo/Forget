@@ -9,10 +9,9 @@ namespace Forget.Tests.Oracle
     /// Starts one real Oracle container (via the official <c>Testcontainers.Oracle</c> module) for the lifetime
     /// of a test class. Creates a <c>"dbo"</c> user/schema (quoted and lowercase, matching <see cref="Widget"/>'s
     /// <c>Schema = "dbo"</c> exactly, since Oracle folds unquoted identifiers to uppercase, which would not
-    /// match) owning the <c>"Widget"</c> table, then calls the real <c>LoadDbCacheAsync</c> so the column-cast
-    /// PL/SQL block
-    /// (<see cref="SqlBuilderStrategyTests.GetColumns_EmitsPlSqlBlockThatDiscoversColumnCastExpressions"/>) runs
-    /// against an actual schema instead of hand-seeded metadata like in <see cref="InsertRangeCommandsTests"/>.
+    /// match) owning the <c>"Widget"</c> table, then calls the real <c>LoadDbCacheAsync</c> so the types of the
+    /// columns (<see cref="SqlBuilderStrategyTests.GetColumns_ReadsTheTypeOfEachColumnFromTheDictionary"/>) come
+    /// from an actual schema instead of hand-seeded metadata like in <see cref="InsertRangeCommandsTests"/>.
     /// </summary>
     public sealed class OracleFixture : IAsyncLifetime
     {
@@ -23,6 +22,9 @@ namespace Forget.Tests.Oracle
         public OracleConnection Connection { get; private set; } = null!;
 
         public string ConnectionString { get; private set; } = null!;
+
+        /// <summary>The connection string of a user that can insert into <c>GeneratedInt</c> but not read it.</summary>
+        public string InsertOnlyConnectionString { get; private set; } = null!;
 
         public async ValueTask InitializeAsync()
         {
@@ -67,6 +69,24 @@ namespace Forget.Tests.Oracle
                     "Id" NUMBER(10) PRIMARY KEY,
                     "Token" RAW(16) NOT NULL,
                     "Note" VARCHAR2(50) NULL
+                )
+                """);
+
+            await ExecuteAsync(Connection, """
+                CREATE TABLE "FlagRow" (
+                    "Id" NUMBER(10) PRIMARY KEY,
+                    "IsActive" NUMBER(1) NOT NULL,
+                    "IsVisible" NUMBER(1) NULL
+                )
+                """);
+
+            await ExecuteAsync(Connection, """
+                CREATE TABLE "ComputedRow" (
+                    "Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                    "Code" VARCHAR2(50) NOT NULL UNIQUE,
+                    "Quantity" NUMBER(10) NOT NULL,
+                    "Price" NUMBER(18,2) NOT NULL,
+                    "Total" NUMBER(18,2) GENERATED ALWAYS AS ("Quantity" * "Price") VIRTUAL
                 )
                 """);
 
@@ -177,6 +197,30 @@ namespace Forget.Tests.Oracle
             await ExecuteAsync(Connection, """CREATE TABLE "tenant_b"."TenantRow" ("Id" NUMBER(10) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL, "Amount" NUMBER(10) NOT NULL)""");
             await ExecuteAsync(Connection, """INSERT INTO "tenant_b"."TenantRow" VALUES (1, 'tenant_b', 20)""");
             await ExecuteAsync(Connection, """CREATE TABLE "tenant_b"."TenantOnlyRow" ("Id" NUMBER(10) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL, "Amount" NUMBER(10) NOT NULL)""");
+
+            // Keys the database generates: an identity, a text and a RAW default, and one set by a trigger.
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedInt" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY (START WITH 1000) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL UNIQUE)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedConcurrent" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "BinaryRow" ("Id" NUMBER(10) PRIMARY KEY, "Hash" RAW(32), "Data" BLOB)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedLong" ("Number" NUMBER(19) GENERATED ALWAYS AS IDENTITY (START WITH 5000000000) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedText" ("Id" VARCHAR2(40) DEFAULT RAWTOHEX(SYS_GUID()) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedRaw" ("Id" RAW(16) DEFAULT SYS_GUID() PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedPublicId" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "PublicId" VARCHAR2(40) DEFAULT RAWTOHEX(SYS_GUID()) NOT NULL UNIQUE, "Name" VARCHAR2(50) NOT NULL UNIQUE, "Stock" NUMBER(10) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedByTrigger" ("Id" NUMBER(10) PRIMARY KEY, "Name" VARCHAR2(50) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE SEQUENCE "dbo"."GeneratedByTriggerSequence" START WITH 700""");
+            await ExecuteAsync(Connection, """CREATE TRIGGER "dbo"."SetGeneratedId" BEFORE INSERT ON "dbo"."GeneratedByTrigger" FOR EACH ROW BEGIN SELECT "dbo"."GeneratedByTriggerSequence".NEXTVAL INTO :NEW."Id" FROM DUAL; END;""");
+            await ExecuteAsync(Connection, """CREATE TABLE "GeneratedTypes" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Number" NUMBER(10), "Price" NUMBER(10,2), "Moment" DATE, "Data" BLOB, "Note" CLOB)""");
+
+            await ExecuteAsync(Connection, """CREATE TABLE "ReservedNameRow" ("Number" NUMBER(10) PRIMARY KEY, "Date" DATE NOT NULL, "Comment" VARCHAR2(50), "Size" NUMBER(10), "_Code" VARCHAR2(10))""");
+            await ExecuteAsync(Connection, """CREATE TABLE "ReservedGenerated" ("Id" NUMBER(10) GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "Level" VARCHAR2(10) NOT NULL UNIQUE, "Date" DATE NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "ArrayRow" ("Id" NUMBER(10) PRIMARY KEY, "Code" VARCHAR2(5) UNIQUE, "Fixed" CHAR(5), "Body" CLOB, "Data" BLOB, "Any" NUMBER(10,2), "Text" CLOB)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "TextKeyRow" ("Code" VARCHAR2(5) PRIMARY KEY, "Value" NUMBER(10) NOT NULL)""");
+            await ExecuteAsync(Connection, """CREATE TABLE "FixedKeyRow" ("Code" CHAR(5) PRIMARY KEY, "Value" NUMBER(10) NOT NULL)""");
+
+            await ExecuteAsync(Connection, $"CREATE USER \"insert_only\" IDENTIFIED BY \"{Password}\"");
+            await ExecuteAsync(Connection, "GRANT CREATE SESSION TO \"insert_only\"");
+            await ExecuteAsync(Connection, """GRANT INSERT ON "dbo"."GeneratedInt" TO "insert_only" """);
+            InsertOnlyConnectionString = new OracleConnectionStringBuilder(ConnectionString) { UserID = "\"insert_only\"", Password = Password }.ConnectionString;
 
             await Connection.LoadDbCacheAsync<Widget>();
             await Connection.LoadDbCacheAsync<HandlerRow>();

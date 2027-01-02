@@ -15,11 +15,17 @@ namespace Forget.Core.Abstractions.Strategies
         SqlTemplate InsertSqlBuilder<TEntity>() where TEntity : class;
         SqlTemplate DeleteSqlBuilder<TEntity>() where TEntity : class;
         SqlTemplate UpsertSqlBuilder<TEntity>() where TEntity : class;
+        SqlTemplate UpdateInsertSqlBuilder<TEntity>() where TEntity : class;
         SqlTemplate GetByIdRangeSqlBuilder<TEntity>() where TEntity : class;
         SqlTemplate UpdateRangeSqlBuilder<TEntity>() where TEntity : class;
         SqlTemplate InsertRangeSqlBuilder<TEntity>() where TEntity : class;
         SqlTemplate DeleteRangeSqlBuilder<TEntity>() where TEntity : class;
         SqlTemplate UpsertRangeSqlBuilder<TEntity>() where TEntity : class;
+        SqlTemplate UpdateInsertRangeSqlBuilder<TEntity>() where TEntity : class;
+        SqlTemplate GeneratedIdInsertSqlBuilder<TEntity>() where TEntity : class;
+        SqlTemplate GeneratedIdInsertRangeSqlBuilder<TEntity>() where TEntity : class;
+        SqlTemplate GeneratedIdUpsertSqlBuilder<TEntity>() where TEntity : class;
+        SqlTemplate GeneratedIdUpsertRangeSqlBuilder<TEntity>() where TEntity : class;
         SqlTemplate ExistsSqlBuilder<TEntity>() where TEntity : class;
         SqlTemplate CountSqlBuilder<TEntity>() where TEntity : class;
         SqlTemplate AvgSqlBuilder<TEntity>() where TEntity : class;

@@ -11,25 +11,13 @@ namespace Forget.Tests.Core
     /// </summary>
     public class DbColumnInfoCacheTests
     {
-        private sealed class PartialDictionaryEntity
+        private sealed class PartialEntity
         {
             public int Id { get; set; }
             public int Qty { get; set; }
         }
 
-        private sealed class PartialListEntity
-        {
-            public int Id { get; set; }
-            public int Qty { get; set; }
-        }
-
-        private sealed class MissingColumnDictionaryEntity
-        {
-            public int Id { get; set; }
-            public int Qty { get; set; }
-        }
-
-        private sealed class MissingColumnListEntity
+        private sealed class MissingColumnEntity
         {
             public int Id { get; set; }
             public int Qty { get; set; }
@@ -38,7 +26,7 @@ namespace Forget.Tests.Core
         private static DbColumnInfo Column(string name) => new() { Name = name };
 
         [Fact]
-        public void Add_Dictionary_AcceptsATableWithColumnsTheEntityDoesNotMap()
+        public void Add_AcceptsATableWithColumnsTheEntityDoesNotMap()
         {
             Dictionary<string, DbColumnInfo> columns = new(StringComparer.OrdinalIgnoreCase)
             {
@@ -48,23 +36,13 @@ namespace Forget.Tests.Core
                 ["Audit"] = Column("Audit")
             };
 
-            DbColumnInfoCache<PartialDictionaryEntity>.Add("partial", columns);
+            DbColumnInfoCache<PartialEntity>.Add("partial", columns);
 
-            Assert.Same(columns, DbColumnInfoCache<PartialDictionaryEntity>.GetDictValue("partial"));
+            Assert.Same(columns, DbColumnInfoCache<PartialEntity>.GetDictValue("partial"));
         }
 
         [Fact]
-        public void Add_List_AcceptsATableWithColumnsTheEntityDoesNotMap()
-        {
-            List<DbColumnInfo> columns = [Column("Id"), Column("Legacy"), Column("Qty"), Column("Audit")];
-
-            DbColumnInfoCache<PartialListEntity>.Add("partial", columns);
-
-            Assert.Same(columns, DbColumnInfoCache<PartialListEntity>.GetListValue("partial"));
-        }
-
-        [Fact]
-        public void Add_Dictionary_RejectsAMappedPropertyWhoseColumnIsMissing()
+        public void Add_RejectsAMappedPropertyWhoseColumnIsMissing()
         {
             Dictionary<string, DbColumnInfo> columns = new(StringComparer.OrdinalIgnoreCase)
             {
@@ -72,25 +50,12 @@ namespace Forget.Tests.Core
                 ["Audit"] = Column("Audit")
             };
 
-            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => DbColumnInfoCache<MissingColumnDictionaryEntity>.Add("missing", columns));
+            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => DbColumnInfoCache<MissingColumnEntity>.Add("missing", columns));
 
-            Assert.Contains(nameof(MissingColumnDictionaryEntity), ex.Message);
+            Assert.Contains(nameof(MissingColumnEntity), ex.Message);
             Assert.Contains("'Qty'", ex.Message);
             Assert.Contains("does not exist", ex.Message);
-            Assert.Null(DbColumnInfoCache<MissingColumnDictionaryEntity>.GetDictValueOrDefault("missing"));
-        }
-
-        [Fact]
-        public void Add_List_RejectsAMappedPropertyWhoseColumnIsMissing()
-        {
-            List<DbColumnInfo> columns = [Column("Id"), Column("Audit")];
-
-            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => DbColumnInfoCache<MissingColumnListEntity>.Add("missing", columns));
-
-            Assert.Contains(nameof(MissingColumnListEntity), ex.Message);
-            Assert.Contains("'Qty'", ex.Message);
-            Assert.Contains("does not exist", ex.Message);
-            Assert.Null(DbColumnInfoCache<MissingColumnListEntity>.GetListValueOrDefault("missing"));
+            Assert.Null(DbColumnInfoCache<MissingColumnEntity>.GetDictValueOrDefault("missing"));
         }
     }
 }

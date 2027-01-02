@@ -1,4 +1,7 @@
-﻿using System.Collections.Concurrent;
+﻿using Forget.Core.Caching;
+using Forget.Core.Models;
+using System.Collections.Concurrent;
+using System.Data;
 using System.Data.Common;
 using System.Text;
 
@@ -13,6 +16,7 @@ namespace Forget.Core.Abstractions.Strategies
         public virtual string Terminator { get; } = $";{Environment.NewLine}";
         public virtual string Placeholder { get; } = "{}";
         public virtual bool BindsListsAsArrays { get; } = false;
+        public virtual string? NullSafeOperator { get; } = null;
 
         public virtual string RenderIdentifier(string name)
         {
@@ -22,6 +26,11 @@ namespace Forget.Core.Abstractions.Strategies
         public virtual string RenderTable(string? schemaName, string tableName)
         {
             return schemaName is null ? BuildIdentifier(tableName) : $"{BuildIdentifier(schemaName)}.{BuildIdentifier(tableName)}";
+        }
+
+        public virtual string GetParameterName(string name)
+        {
+            return name;
         }
 
         public virtual string RenderParameter(string name)
@@ -124,6 +133,16 @@ namespace Forget.Core.Abstractions.Strategies
         }
 
         public abstract string CastAsString(string sql);
+
+        public virtual DbType? GetDbType(Type? type, object? value)
+        {
+            return null;
+        }
+
+        public virtual GeneratedIdSource GetGeneratedIdSource<TEntity>() where TEntity : class
+        {
+            return EntityInfoCache<TEntity>.GeneratedIdSetter is null ? GeneratedIdSource.None : GeneratedIdSource.ResultSet;
+        }
 
         public string GetConnectionId(DbConnection connection)
         {

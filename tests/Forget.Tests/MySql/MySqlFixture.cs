@@ -43,6 +43,14 @@ namespace Forget.Tests.MySql
                     `IsActive` TINYINT(1) NOT NULL,
                     `Price` DECIMAL(18,2) NOT NULL
                 );
+
+                CREATE TABLE `ComputedRow` (
+                    `Id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `Code` VARCHAR(50) NOT NULL UNIQUE,
+                    `Quantity` INT NOT NULL,
+                    `Price` DECIMAL(18,2) NOT NULL,
+                    `Total` DECIMAL(18,2) GENERATED ALWAYS AS (`Quantity` * `Price`) VIRTUAL
+                );
                 """;
             await command.ExecuteNonQueryAsync();
 
@@ -152,6 +160,20 @@ namespace Forget.Tests.MySql
                 INSERT INTO `tenant_b`.`TenantRow` VALUES (1, 'tenant_b', 20);
                 """;
             await tenantCommand.ExecuteNonQueryAsync();
+
+            // Keys the database generates: AUTO_INCREMENT, and two that LAST_INSERT_ID() knows nothing about.
+            await using MySqlCommand generatedCommand = Connection.CreateCommand();
+            generatedCommand.CommandText = """
+                CREATE TABLE `GeneratedInt` (`Id` INT AUTO_INCREMENT PRIMARY KEY, `Name` VARCHAR(50) NOT NULL UNIQUE) AUTO_INCREMENT = 1000;
+                CREATE TABLE `GeneratedConcurrent` (`Id` INT AUTO_INCREMENT PRIMARY KEY, `Name` VARCHAR(50) NOT NULL);
+                CREATE TABLE `BinaryRow` (`Id` INT PRIMARY KEY, `Hash` VARBINARY(32) NULL, `Data` LONGBLOB NULL);
+                CREATE TABLE `GeneratedLong` (`Number` BIGINT AUTO_INCREMENT PRIMARY KEY, `Name` VARCHAR(50) NOT NULL) AUTO_INCREMENT = 5000000000;
+                CREATE TABLE `GeneratedUuid` (`Id` CHAR(36) DEFAULT (UUID()) PRIMARY KEY, `Name` VARCHAR(50) NOT NULL);
+                CREATE TABLE `GeneratedUuidShort` (`Id` BIGINT UNSIGNED DEFAULT (UUID_SHORT()) PRIMARY KEY, `Name` VARCHAR(50) NOT NULL);
+                CREATE TABLE `GeneratedPublicId` (`Id` INT AUTO_INCREMENT PRIMARY KEY, `PublicId` CHAR(36) NOT NULL DEFAULT (UUID()) UNIQUE, `Name` VARCHAR(50) NOT NULL UNIQUE, `Stock` INT NOT NULL);
+                CREATE TABLE `GeneratedTypes` (`Id` INT AUTO_INCREMENT PRIMARY KEY, `Number` INT NULL, `Price` DECIMAL(10,2) NULL, `Moment` DATETIME NULL, `Flag` TINYINT(1) NULL, `Data` BLOB NULL, `Note` VARCHAR(50) NULL);
+                """;
+            await generatedCommand.ExecuteNonQueryAsync();
         }
 
         public async ValueTask DisposeAsync()

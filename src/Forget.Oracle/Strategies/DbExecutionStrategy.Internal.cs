@@ -1,97 +1,44 @@
-﻿using Forget.Core.Abstractions.Strategies;
-using Forget.Core.Caching;
+﻿using Dapper;
+using Forget.Core.Abstractions.Strategies;
 using Forget.Core.Models;
-using Oracle.ManagedDataAccess.Client;
-using Oracle.ManagedDataAccess.Types;
-using System.Data;
+using Forget.Oracle.Utilities;
 using System.Data.Common;
-using System.Text.Json;
 
 
 namespace Forget.Oracle.Strategies
 {
     internal sealed partial class DbExecutionStrategy : BaseDbExecutionStrategy<DbCommandStrategy>
     {
-        protected override async Task GetColumnsImplAsync<TEntity>(DbConnection connection, bool sync, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        protected override object? GetParameters(DbCommandInfo command)
         {
-            string connectionId = SqlDialectStrategy.GetConnectionId(connection);
-            IDictionary<string, DbColumnInfo>? columns = DbColumnInfoCache<TEntity>.GetDictValueOrDefault(connectionId);
-
-            if (columns is null)
+            return new ConfiguredParameters(command.Parameters, x =>
             {
-                SemaphoreSlim semaphore = DbColumnInfoCache<TEntity>.GetSemaphore(connectionId);
+                CommandHelper.BindByPosition(x);
+                CommandHelper.BindLongValuesAsLobs(x);
+                CommandHelper.FetchLobsWithRows(x);
+            });
+        }
 
-                if (sync)
-                    semaphore.Wait(cancellationToken);
-                else
-                    await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+        protected override async Task<(int, List<object?>)> ExecuteGeneratedIdsImplAsync<TEntity>(DbConnection connection, bool sync, DbCommandInfo command, IReadOnlyList<TEntity> entities, DbTransaction? transaction, int? commandTimeout, CancellationToken cancellationToken) where TEntity : class
+        {
+            string idParameterName = SqlTranslationContext.GeneratedIdParameterName;
 
-                try
-                {
-                    columns = DbColumnInfoCache<TEntity>.GetDictValueOrDefault(connectionId);
+            int rows = await ExecuteImplAsync(connection, sync, command, transaction, commandTimeout, cancellationToken).ConfigureAwait(false);
+            DynamicParameters parameters = command.Parameters!;
 
-                    if (columns is null)
-                    {
-                        OracleConnection _connection = (OracleConnection)connection;
-                        bool ownsConnection = _connection.State == ConnectionState.Closed;
+            if (parameters is ArrayDynamicParameters)
+                return (rows, [.. parameters.Get<Array>(idParameterName)]);
 
-                        try
-                        {
-                            if (ownsConnection)
-                            {
-                                if (sync)
-                                    _connection.Open();
-                                else
-                                    await _connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-                            }
+            List<object?> ids = [.. Enumerable.Range(0, entities.Count).Select(x => parameters.Get<object?>($"{idParameterName}_{x}") ?? DBNull.Value)];
+            return (parameters.Get<int>(SqlTranslationContext.AffectedRowsParameterName), ids);
+        }
 
-                            DbCommandInfo command = dbCommandStrategy.GetColumnsCommand<TEntity>(_connection);
-                            string schemaName = "SchemaName";
-                            string tableName = "TableName";
+        protected override async Task<TResult> ExecuteRangeCommandImplAsync<TResult>(bool sync, DbCommandInfo command, Func<Task<TResult>> execute, DbTransaction? transaction, CancellationToken cancellationToken)
+        {
+            if (transaction is null || command.Parameters is not ArrayDynamicParameters)
+                return await execute().ConfigureAwait(false);
 
-                            using OracleCommand oracleCommand = _connection.CreateCommand();
-                            using OracleParameter schemaParameter = new(schemaName, OracleDbType.Varchar2, ParameterDirection.Input);
-                            using OracleParameter tableParameter = new(tableName, OracleDbType.Varchar2, ParameterDirection.Input);
-                            using OracleParameter resultParameter = new("result", OracleDbType.Clob, ParameterDirection.Output);
-
-                            oracleCommand.BindByName = true;
-                            oracleCommand.CommandText = command.Sql;
-
-                            if (commandTimeout.HasValue)
-                                oracleCommand.CommandTimeout = commandTimeout.Value;
-
-                            oracleCommand.Parameters.Add(schemaParameter).Value = (object?)command.Parameters!.Get<string?>(schemaName) ?? DBNull.Value;
-                            oracleCommand.Parameters.Add(tableParameter).Value = command.Parameters!.Get<string>(tableName);
-                            oracleCommand.Parameters.Add(resultParameter);
-
-                            if (sync)
-                                _ = oracleCommand.ExecuteNonQuery();
-                            else
-                                _ = await oracleCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-
-                            string json = ((OracleClob)resultParameter.Value).Value;
-                            columns = (JsonSerializer.Deserialize<List<DbColumnInfo>>(json, _jsonOptions) ?? [])
-                                .ToDictionary(x => x.Name, x => x, StringComparer.OrdinalIgnoreCase);
-
-                            DbColumnInfoCache<TEntity>.Add(connectionId, columns);
-                        }
-                        finally
-                        {
-                            if (ownsConnection)
-                            {
-                                if (sync)
-                                    _connection.Close();
-                                else
-                                    await _connection.CloseAsync().ConfigureAwait(false);
-                            }
-                        }
-                    }
-                }
-                finally
-                {
-                    semaphore.Release();
-                }
-            }
+            return await ExecuteInSavepointImplAsync(sync, execute, transaction, cancellationToken).ConfigureAwait(false);
         }
     }
 }

@@ -25,8 +25,8 @@ namespace Forget.Oracle.Extensions
         /// <para>
         /// This is distinct from <c>LoadDbCache</c>/<c>LoadDbCacheAsync</c>, which additionally reads
         /// metadata from the database. Only <see cref="UpdateRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>,
-        /// <see cref="InsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>, and
-        /// <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/> require that metadata to have
+        /// <see cref="InsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/>, and
+        /// <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/> require that metadata to have
         /// already been loaded; the other commands in this class do not.
         /// </para>
         /// </remarks>
@@ -689,6 +689,13 @@ namespace Forget.Oracle.Extensions
         /// Every property that is not marked <see cref="NotMappedAttribute"/> or as database-generated
         /// is included in the generated <c>INSERT</c>, including the identifier property
         /// unless it is itself database-generated.
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the command also reads back the
+        /// value the database generates.
+        /// Only a number, a <see cref="string"/> or a <c>byte[]</c> can be read back: with a property of any other type
+        /// the row is inserted and the entity keeps the value it had. Reading the value back requires the privilege to
+        /// read the table, not only to insert into it.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.
@@ -845,6 +852,12 @@ namespace Forget.Oracle.Extensions
         /// properties themselves; otherwise, a new row is inserted using every property that is not
         /// database-generated.
         /// </para>
+        /// <para>
+        /// When the identifier property is marked as database-generated, has a setter and can be read back, with the same limits
+        /// as <c>InsertCommand</c>, the command is a PL/SQL block instead of a <c>MERGE</c>: an <c>UPDATE</c> that matches the row in
+        /// the same way, followed by an <c>INSERT</c> that runs only if no row was updated. Executing a block returns -1: the
+        /// identifier is in the output parameter <c>p_0</c>, and the number of rows in the output parameter <c>p_1</c>.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.
@@ -890,7 +903,7 @@ namespace Forget.Oracle.Extensions
         public static IReadOnlyList<DbCommandInfo> GetByIdRangeCommands<TEntity>(this OracleConnection connection, IEnumerable ids, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity>(connection, ids, batchSize, SqlDialectStrategy.Instance.MaxInValueCount);
+            return [.. DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity>(connection, ids, batchSize, SqlDialectStrategy.Instance.MaxInValueCount)];
         }
 
         /// <summary>
@@ -937,7 +950,7 @@ namespace Forget.Oracle.Extensions
         public static IReadOnlyList<DbCommandInfo> GetByIdRangeCommands<TEntity, TKey>(this OracleConnection connection, IEnumerable<TKey> ids, int batchSize = 500) where TEntity : class where TKey : notnull
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity, TKey>(connection, ids, batchSize, SqlDialectStrategy.Instance.MaxInValueCount);
+            return [.. DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity, TKey>(connection, ids, batchSize, SqlDialectStrategy.Instance.MaxInValueCount)];
         }
 
         /// <summary>
@@ -956,9 +969,12 @@ namespace Forget.Oracle.Extensions
         /// <paramref name="batchSize"/> entities.
         /// </returns>
         /// <remarks>
-        /// Each generated command is a <c>MERGE</c> statement that matches existing rows by identifier and updates
-        /// them; it has no <c>WHEN NOT MATCHED</c> clause, so rows with no match in the table are left untouched
-        /// and no new rows are inserted.
+        /// Each generated command is an <c>UPDATE</c> statement that matches existing rows by identifier; rows with no match in
+        /// the table are left untouched, and no new rows are inserted.
+        /// <para>
+        /// The parameters of each command hold one array per column (ODP.NET's array binding), so Oracle executes the statement once
+        /// for each row. When a row fails, the other ones can stay written until the transaction is rolled back.
+        /// </para>
         /// <para>
         /// Building these commands requires the database's metadata for <typeparamref name="TEntity"/> to
         /// already be loaded on <paramref name="connection"/>. Call <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c>
@@ -975,7 +991,7 @@ namespace Forget.Oracle.Extensions
         public static IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.UpdateRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.UpdateRangeCommands(connection, entities, batchSize, 0)];
         }
 
         /// <summary>
@@ -984,6 +1000,11 @@ namespace Forget.Oracle.Extensions
         /// <typeparam name="TEntity">The entity type to insert.</typeparam>
         /// <param name="connection">The connection used to build the commands.</param>
         /// <param name="entities">The entities to insert.</param>
+        /// <param name="populateIds">
+        /// <see langword="true"/> to build commands that also return the key the database generates for each entity, in
+        /// the order of <paramref name="entities"/>, as <c>InsertRange</c> does to set it on them. It requires the key to
+        /// be marked with <see cref="DatabaseGeneratedAttribute"/> and to have a setter.
+        /// </param>
         /// <param name="batchSize">
         /// The maximum number of entities inserted by a single command. When less than or equal to zero, every
         /// entity is inserted by a single command.
@@ -997,22 +1018,22 @@ namespace Forget.Oracle.Extensions
         /// is included in the generated <c>INSERT</c>, including the identifier property
         /// unless it is itself database-generated.
         /// <para>
-        /// Building these commands requires the database's metadata for <typeparamref name="TEntity"/> to
-        /// already be loaded on <paramref name="connection"/>. Call <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c>
-        /// first; the corresponding <c>InsertRange</c>/<c>InsertRangeAsync</c> execution methods do this
-        /// automatically and do not have this requirement.
+        /// The parameters of each command hold one array per column (ODP.NET's array binding), so Oracle executes the statement once
+        /// for each row. When a row fails, the other ones can stay written until the transaction is rolled back. When
+        /// <paramref name="populateIds"/> is <see langword="true"/>, the keys are in the array of the output parameter <c>p_0</c>.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
         /// <exception cref="InvalidOperationException">
-        /// The metadata for <typeparamref name="TEntity"/> has not been loaded on <paramref name="connection"/>.
+        /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
+        /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
+        public static IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, populateIds, batchSize, 0)];
         }
 
         /// <summary>
@@ -1036,7 +1057,7 @@ namespace Forget.Oracle.Extensions
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxInValueCount) : SqlDialectStrategy.Instance.MaxInValueCount;
-            return DbCommandStrategy.Instance.DeleteRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands(connection, entities, batchSize, 0)];
         }
 
         /// <summary>
@@ -1070,7 +1091,7 @@ namespace Forget.Oracle.Extensions
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxInValueCount) : SqlDialectStrategy.Instance.MaxInValueCount;
-            return DbCommandStrategy.Instance.DeleteRangeCommands<TEntity>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands<TEntity>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -1111,7 +1132,7 @@ namespace Forget.Oracle.Extensions
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
             batchSize = batchSize > 0 ? Math.Min(batchSize, SqlDialectStrategy.Instance.MaxInValueCount) : SqlDialectStrategy.Instance.MaxInValueCount;
-            return DbCommandStrategy.Instance.DeleteRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -1121,6 +1142,11 @@ namespace Forget.Oracle.Extensions
         /// <typeparam name="TEntity">The entity type to upsert.</typeparam>
         /// <param name="connection">The connection used to build the commands.</param>
         /// <param name="entities">The entities to insert or update.</param>
+        /// <param name="populateIds">
+        /// <see langword="true"/> to build commands that also return the key of the row of each entity, whether it is
+        /// inserted or updated, in the order of <paramref name="entities"/>, as <c>UpsertRange</c> does to set it on them.
+        /// It requires the key to be marked with <see cref="DatabaseGeneratedAttribute"/> and to have a setter.
+        /// </param>
         /// <param name="batchSize">
         /// The maximum number of entities upserted by a single command. When less than or equal to zero, every
         /// entity is upserted by a single command.
@@ -1140,25 +1166,34 @@ namespace Forget.Oracle.Extensions
         /// none are marked), treating two <see langword="null"/> values in a key property as equal. On a match,
         /// every property is updated except the identifier, any database-generated property, and the key
         /// properties themselves; otherwise, a new row is inserted using every property that is not
-        /// database-generated.
+        /// database-generated. The parameters hold one array per column (ODP.NET's array binding), so Oracle executes the
+        /// statement once for each row. When a row fails, the other ones can stay written until the transaction is rolled back.
         /// </para>
-		/// <para>
-        /// Building these commands requires the database's metadata for <typeparamref name="TEntity"/> to
-        /// already be loaded on <paramref name="connection"/>. Call <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c>
-        /// first; the corresponding <c>UpsertRange</c>/<c>UpsertRangeAsync</c> execution methods do this
-        /// automatically and do not have this requirement.
+        /// <para>
+        /// When <paramref name="populateIds"/> is <see langword="true"/>, each command is a PL/SQL block instead of a
+        /// <c>MERGE</c>: for each entity, an <c>UPDATE</c> that matches the row in the same way, followed by an <c>INSERT</c>
+        /// that runs only if no row was updated. Executing a block returns -1: the keys are in the output parameters
+        /// <c>p_0_0</c>, <c>p_0_1</c> and so on, and the number of rows in the output parameter <c>p_1</c>.
+        /// </para>
+        /// <para>
+        /// Unless <paramref name="populateIds"/> is <see langword="true"/>, building these commands requires the database's
+        /// metadata for <typeparamref name="TEntity"/> to already be loaded on <paramref name="connection"/>. Call
+        /// <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c> first; the corresponding <c>UpsertRange</c>/<c>UpsertRangeAsync</c>
+        /// execution methods do this automatically and do not have this requirement.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
         /// <exception cref="InvalidOperationException">
-        /// The metadata for <typeparamref name="TEntity"/> has not been loaded on <paramref name="connection"/>.
+        /// The metadata for <typeparamref name="TEntity"/> has not been loaded on <paramref name="connection"/>, or
+        /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
+        /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
+        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, batchSize, 0)];
         }
 
         /// <summary>

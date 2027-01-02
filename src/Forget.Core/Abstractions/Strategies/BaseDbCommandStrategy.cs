@@ -51,61 +51,61 @@ namespace Forget.Core.Abstractions.Strategies
 
         public virtual DbCommandInfo GetAllCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, bool>>? predicate, IEnumerable<SortDescriptor<TEntity>>? sortDescriptors) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildGetPageCommand(clause, parameters, sortDescriptors, null, null);
         }
 
         public virtual DbCommandInfo GetAllCommand<TEntity>(DbConnection connection, IFilterNode<TEntity>? filterNode, IEnumerable<SortDescriptor<TEntity>>? sortDescriptors) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildGetPageCommand(clause, parameters, sortDescriptors, null, null);
         }
 
         public virtual DbCommandInfo GetFirstCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, bool>>? predicate, IEnumerable<SortDescriptor<TEntity>>? sortDescriptors) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildGetFirstCommand(clause, parameters, sortDescriptors, 1);
         }
 
         public virtual DbCommandInfo GetFirstCommand<TEntity>(DbConnection connection, IFilterNode<TEntity>? filterNode, IEnumerable<SortDescriptor<TEntity>>? sortDescriptors) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildGetFirstCommand(clause, parameters, sortDescriptors, 1);
         }
 
         public virtual DbCommandInfo GetFirstOrDefaultCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, bool>>? predicate, IEnumerable<SortDescriptor<TEntity>>? sortDescriptors) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildGetFirstCommand(clause, parameters, sortDescriptors, 1);
         }
 
         public virtual DbCommandInfo GetFirstOrDefaultCommand<TEntity>(DbConnection connection, IFilterNode<TEntity>? filterNode, IEnumerable<SortDescriptor<TEntity>>? sortDescriptors) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildGetFirstCommand(clause, parameters, sortDescriptors, 1);
         }
 
         public virtual DbCommandInfo GetSingleCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildGetPageCommand<TEntity>(clause, parameters, null, null, null);
         }
 
         public virtual DbCommandInfo GetSingleCommand<TEntity>(DbConnection connection, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildGetPageCommand<TEntity>(clause, parameters, null, null, null);
         }
 
         public virtual DbCommandInfo GetSingleOrDefaultCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildGetPageCommand<TEntity>(clause, parameters, null, null, null);
         }
 
         public virtual DbCommandInfo GetSingleOrDefaultCommand<TEntity>(DbConnection connection, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildGetPageCommand<TEntity>(clause, parameters, null, null, null);
         }
 
@@ -131,13 +131,13 @@ namespace Forget.Core.Abstractions.Strategies
 
         public virtual DbCommandInfo GetPageCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, bool>>? predicate, IEnumerable<SortDescriptor<TEntity>>? sortDescriptors, int? skip, int? take) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildGetPageCommand(clause, parameters, sortDescriptors, skip, take);
         }
 
         public virtual DbCommandInfo GetPageCommand<TEntity>(DbConnection connection, IFilterNode<TEntity>? filterNode, IEnumerable<SortDescriptor<TEntity>>? sortDescriptors, int? skip, int? take) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildGetPageCommand(clause, parameters, sortDescriptors, skip, take);
         }
 
@@ -145,18 +145,7 @@ namespace Forget.Core.Abstractions.Strategies
         {
             ArgumentNullException.ThrowIfNull(entity);
 
-            PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
-            ImmutableArray<PropertyInfo> updateProperties = EntityInfoCache<TEntity>.UpdateProperties;
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
-            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
-
-            DynamicParameters parameters = new();
-            string idParameterName = idProperty.Name;
-
-            string clause = $"{SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idParameterName])} = {SqlDialectStrategy.RenderParameter(idParameterName)}";
-            parameters.Add(idParameterName, propertyGettersByPropertyName[idParameterName](entity));
-
-            return BuildUpdateCommand<TEntity>(updateProperties, x => propertyGettersByPropertyName[x](entity), clause, parameters);
+            return BuildUpdateCommand(entity, new());
         }
 
         public virtual DbCommandInfo UpdateCommand<TEntity>(DbConnection connection, object values, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
@@ -164,7 +153,7 @@ namespace Forget.Core.Abstractions.Strategies
             PropertyInfo[] paramProperties = ValuesPropertyCache<TEntity>.Get(values);
             ImmutableDictionary<string, Func<object, object?>> paramPropertyGetters = ValuesGetterCache<TEntity>.Get(values);
 
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildUpdateCommand<TEntity>(paramProperties, x => paramPropertyGetters[x](values), clause, parameters);
         }
 
@@ -173,7 +162,7 @@ namespace Forget.Core.Abstractions.Strategies
             PropertyInfo[] paramProperties = ValuesPropertyCache<TEntity>.Get(values);
             ImmutableDictionary<string, Func<object, object?>> paramPropertyGetters = ValuesGetterCache<TEntity>.Get(values);
 
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildUpdateCommand<TEntity>(paramProperties, x => paramPropertyGetters[x](values), clause, parameters);
         }
 
@@ -181,24 +170,12 @@ namespace Forget.Core.Abstractions.Strategies
         {
             ArgumentNullException.ThrowIfNull(entity);
 
-            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
-            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
-
-            StringBuilder sqlBuffer = new();
             DynamicParameters parameters = new();
+            string sql = SqlBuilderCache<TEntity, TStrategy>.InsertSql.Render(RenderInsertParameters(parameters, entity, string.Empty, "    "));
 
-            for (int i = 0; i < insertProperties.Length; i++)
-            {
-                string parameterName = insertProperties[i].Name;
-                object? parameterValue = propertyGettersByPropertyName[parameterName](entity);
+            if (SqlDialectStrategy.GetGeneratedIdSource<TEntity>() == GeneratedIdSource.OutputParameter)
+                AddGeneratedIdParameter(parameters, SqlTranslationContext.GeneratedIdParameterName, EntityInfoCache<TEntity>.IdProperty.PropertyType);
 
-                sqlBuffer.Append("    ");
-                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue);
-                sqlBuffer.AppendSeparator(i, insertProperties.Length, false);
-            }
-
-            string sql = SqlBuilderCache<TEntity, TStrategy>.InsertSql.Render(sqlBuffer);
             return new(sql, parameters);
         }
 
@@ -207,16 +184,9 @@ namespace Forget.Core.Abstractions.Strategies
             ArgumentNullException.ThrowIfNull(entity);
 
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
-            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
+            Func<TEntity, object?> idGetter = EntityInfoCache<TEntity>.PropertyGettersByPropertyName[idProperty.Name];
 
-            DynamicParameters parameters = new();
-            string idParameterName = idProperty.Name;
-
-            string clause = $"{SqlDialectStrategy.RenderIdentifier(columnNamesByPropertyName[idParameterName])} = {SqlDialectStrategy.RenderParameter(idParameterName)}";
-            parameters.Add(idParameterName, propertyGettersByPropertyName[idParameterName](entity));
-
-            return BuildDeleteCommand<TEntity>(clause, parameters);
+            return BuildDeleteCommand<TEntity>(idProperty, idGetter(entity));
         }
 
         public virtual DbCommandInfo DeleteCommand<TEntity>(DbConnection connection, object id) where TEntity : class
@@ -241,29 +211,29 @@ namespace Forget.Core.Abstractions.Strategies
 
         public virtual DbCommandInfo DeleteCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildDeleteCommand<TEntity>(clause, parameters);
         }
 
         public virtual DbCommandInfo DeleteCommand<TEntity>(DbConnection connection, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildDeleteCommand<TEntity>(clause, parameters);
         }
 
         public abstract DbCommandInfo UpsertCommand<TEntity>(DbConnection connection, TEntity entity) where TEntity : class;
 
-        public virtual IReadOnlyList<DbCommandInfo> GetByIdRangeCommands<TEntity>(DbConnection connection, IEnumerable ids, int batchSize, int chunkSize) where TEntity : class
+        public virtual IEnumerable<DbCommandInfo> GetByIdRangeCommands<TEntity>(DbConnection connection, IEnumerable ids, int batchSize, int chunkSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(ids);
 
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
             List<object> idList = ToIdList<TEntity>(idProperty, ids);
 
-            return BuildInRangeCommands(SqlDialectStrategy, SqlBuilderCache<TEntity, TStrategy>.GetByIdRangeSql, idList, batchSize, chunkSize, idProperty, true);
+            return BuildInRangeCommands(SqlBuilderCache<TEntity, TStrategy>.GetByIdRangeSql, idList, batchSize, chunkSize, idProperty, true);
         }
 
-        public virtual IReadOnlyList<DbCommandInfo> GetByIdRangeCommands<TEntity, TKey>(DbConnection connection, IEnumerable<TKey> ids, int batchSize, int chunkSize) where TEntity : class where TKey : notnull
+        public virtual IEnumerable<DbCommandInfo> GetByIdRangeCommands<TEntity, TKey>(DbConnection connection, IEnumerable<TKey> ids, int batchSize, int chunkSize) where TEntity : class where TKey : notnull
         {
             ArgumentNullException.ThrowIfNull(ids);
 
@@ -273,13 +243,16 @@ namespace Forget.Core.Abstractions.Strategies
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
             List<object> idList = ToIdList<TEntity>(idProperty, ids);
 
-            return BuildInRangeCommands(SqlDialectStrategy, SqlBuilderCache<TEntity, TStrategy>.GetByIdRangeSql, idList, batchSize, chunkSize, idProperty, true);
+            return BuildInRangeCommands(SqlBuilderCache<TEntity, TStrategy>.GetByIdRangeSql, idList, batchSize, chunkSize, idProperty, true);
         }
 
-        public abstract IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class;
+        public abstract IEnumerable<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class;
 
-        public virtual IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
+        public virtual IEnumerable<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
+            if (populateIds)
+                return BuildGeneratedIdInsertRangeCommands(entities, batchSize, "    ");
+
             ArgumentNullException.ThrowIfNull(entities);
 
             TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
@@ -290,44 +263,44 @@ namespace Forget.Core.Abstractions.Strategies
             ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
             SqlTemplate insertRangeSql = SqlBuilderCache<TEntity, TStrategy>.InsertRangeSql;
 
-            return BuildRangeCommands(entityArray.Length, batchSize, chunkSize, (start, end, parameters) =>
+            return BuildRangeCommands(entityArray.Length, batchSize, chunkSize, (batchBuffer, batchStart, start, end, parameters) =>
             {
                 StringBuilder sqlBuffer = new();
 
                 for (int j = start; j < end; j++)
                 {
                     sqlBuffer.Append("    (");
-                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, entityArray[j], j);
+                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, entityArray[j], j - batchStart);
                     sqlBuffer.Append(')');
                     sqlBuffer.AppendSeparator(j, end, false);
                 }
 
-                return insertRangeSql.Render(sqlBuffer);
+                insertRangeSql.RenderTo(batchBuffer, sqlBuffer);
             }, Environment.NewLine, string.Empty);
         }
 
-        public virtual IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
+        public virtual IEnumerable<DbCommandInfo> DeleteRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);
 
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
             Func<TEntity, object?> idGetter = EntityInfoCache<TEntity>.PropertyGettersByPropertyName[idProperty.Name];
-            List<object> idList = [.. entities.Select(x => idGetter(x)!)];
+            List<object> idList = [.. entities.Select(idGetter).OfType<object>()];
 
-            return BuildInRangeCommands(SqlDialectStrategy, SqlBuilderCache<TEntity, TStrategy>.DeleteRangeSql, idList, batchSize, chunkSize, idProperty, false);
+            return BuildInRangeCommands(SqlBuilderCache<TEntity, TStrategy>.DeleteRangeSql, idList, batchSize, chunkSize, idProperty, false);
         }
 
-        public virtual IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity>(DbConnection connection, IEnumerable ids, int batchSize, int chunkSize) where TEntity : class
+        public virtual IEnumerable<DbCommandInfo> DeleteRangeCommands<TEntity>(DbConnection connection, IEnumerable ids, int batchSize, int chunkSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(ids);
 
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
             List<object> idList = ToIdList<TEntity>(idProperty, ids);
 
-            return BuildInRangeCommands(SqlDialectStrategy, SqlBuilderCache<TEntity, TStrategy>.DeleteRangeSql, idList, batchSize, chunkSize, idProperty, false);
+            return BuildInRangeCommands(SqlBuilderCache<TEntity, TStrategy>.DeleteRangeSql, idList, batchSize, chunkSize, idProperty, false);
         }
 
-        public virtual IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity, TKey>(DbConnection connection, IEnumerable<TKey> ids, int batchSize, int chunkSize) where TEntity : class where TKey : notnull
+        public virtual IEnumerable<DbCommandInfo> DeleteRangeCommands<TEntity, TKey>(DbConnection connection, IEnumerable<TKey> ids, int batchSize, int chunkSize) where TEntity : class where TKey : notnull
         {
             ArgumentNullException.ThrowIfNull(ids);
 
@@ -337,130 +310,130 @@ namespace Forget.Core.Abstractions.Strategies
             PropertyInfo idProperty = EntityInfoCache<TEntity>.IdProperty;
             List<object> idList = ToIdList<TEntity>(idProperty, ids);
 
-            return BuildInRangeCommands(SqlDialectStrategy, SqlBuilderCache<TEntity, TStrategy>.DeleteRangeSql, idList, batchSize, chunkSize, idProperty, false);
+            return BuildInRangeCommands(SqlBuilderCache<TEntity, TStrategy>.DeleteRangeSql, idList, batchSize, chunkSize, idProperty, false);
         }
 
-        public abstract IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class;
+        public abstract IEnumerable<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class;
 
         public virtual DbCommandInfo ExistsCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildExistsCommand<TEntity>(clause, parameters);
         }
 
         public virtual DbCommandInfo ExistsCommand<TEntity>(DbConnection connection, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildExistsCommand<TEntity>(clause, parameters);
         }
 
         public virtual DbCommandInfo CountCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.CountSql, null, clause, parameters);
         }
 
         public virtual DbCommandInfo CountCommand<TEntity>(DbConnection connection, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.CountSql, null, clause, parameters);
         }
 
         public virtual DbCommandInfo CountCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, object?>> selector, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty(selector);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.CountSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo CountCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, object?>> selector, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty(selector);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.CountSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo CountCommand<TEntity>(DbConnection connection, string propertyName, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty<TEntity>(propertyName);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.CountSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo CountCommand<TEntity>(DbConnection connection, string propertyName, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty<TEntity>(propertyName);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.CountSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo AvgCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, decimal?>> selector, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty(selector);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildSumOrAvgCommand<TEntity>(connection, SqlBuilderCache<TEntity, TStrategy>.AvgSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo AvgCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, decimal?>> selector, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty(selector);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildSumOrAvgCommand<TEntity>(connection, SqlBuilderCache<TEntity, TStrategy>.AvgSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo AvgCommand<TEntity>(DbConnection connection, string propertyName, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty<TEntity>(propertyName);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildSumOrAvgCommand<TEntity>(connection, SqlBuilderCache<TEntity, TStrategy>.AvgSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo AvgCommand<TEntity>(DbConnection connection, string propertyName, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty<TEntity>(propertyName);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildSumOrAvgCommand<TEntity>(connection, SqlBuilderCache<TEntity, TStrategy>.AvgSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo SumCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, decimal?>> selector, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty(selector);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildSumOrAvgCommand<TEntity>(connection, SqlBuilderCache<TEntity, TStrategy>.SumSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo SumCommand<TEntity>(DbConnection connection, Expression<Func<TEntity, decimal?>> selector, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty(selector);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildSumOrAvgCommand<TEntity>(connection, SqlBuilderCache<TEntity, TStrategy>.SumSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo SumCommand<TEntity>(DbConnection connection, string propertyName, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty<TEntity>(propertyName);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildSumOrAvgCommand<TEntity>(connection, SqlBuilderCache<TEntity, TStrategy>.SumSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo SumCommand<TEntity>(DbConnection connection, string propertyName, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty<TEntity>(propertyName);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildSumOrAvgCommand<TEntity>(connection, SqlBuilderCache<TEntity, TStrategy>.SumSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo MinCommand<TEntity, TProperty>(DbConnection connection, Expression<Func<TEntity, TProperty?>> selector, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty(selector);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.MinSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo MinCommand<TEntity, TProperty>(DbConnection connection, Expression<Func<TEntity, TProperty?>> selector, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty(selector);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.MinSql, property, clause, parameters);
         }
 
@@ -468,7 +441,7 @@ namespace Forget.Core.Abstractions.Strategies
         {
             PropertyInfo property = PropertyHelper.GetProperty<TEntity>(propertyName);
             PropertyHelper.EnsureResultType<TEntity>(property, typeof(TProperty));
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.MinSql, property, clause, parameters);
         }
 
@@ -476,21 +449,21 @@ namespace Forget.Core.Abstractions.Strategies
         {
             PropertyInfo property = PropertyHelper.GetProperty<TEntity>(propertyName);
             PropertyHelper.EnsureResultType<TEntity>(property, typeof(TProperty));
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.MinSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo MaxCommand<TEntity, TProperty>(DbConnection connection, Expression<Func<TEntity, TProperty?>> selector, Expression<Func<TEntity, bool>>? predicate) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty(selector);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.MaxSql, property, clause, parameters);
         }
 
         public virtual DbCommandInfo MaxCommand<TEntity, TProperty>(DbConnection connection, Expression<Func<TEntity, TProperty?>> selector, IFilterNode<TEntity>? filterNode) where TEntity : class
         {
             PropertyInfo property = PropertyHelper.GetProperty(selector);
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.MaxSql, property, clause, parameters);
         }
 
@@ -498,7 +471,7 @@ namespace Forget.Core.Abstractions.Strategies
         {
             PropertyInfo property = PropertyHelper.GetProperty<TEntity>(propertyName);
             PropertyHelper.EnsureResultType<TEntity>(property, typeof(TProperty));
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, predicate, null);
+            (string? clause, DynamicParameters? parameters) = Translate(predicate, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.MaxSql, property, clause, parameters);
         }
 
@@ -506,7 +479,7 @@ namespace Forget.Core.Abstractions.Strategies
         {
             PropertyInfo property = PropertyHelper.GetProperty<TEntity>(propertyName);
             PropertyHelper.EnsureResultType<TEntity>(property, typeof(TProperty));
-            (string? clause, DynamicParameters? parameters) = Translate(SqlDialectStrategy, filterNode, null);
+            (string? clause, DynamicParameters? parameters) = Translate(filterNode, null);
             return BuildAggregateCommand<TEntity>(SqlBuilderCache<TEntity, TStrategy>.MaxSql, property, clause, parameters);
         }
     }

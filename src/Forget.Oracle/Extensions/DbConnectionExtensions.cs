@@ -25,17 +25,15 @@ namespace Forget.Oracle.Extensions
         /// <param name="connection">The connection used to load the cache.</param>
         /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
         /// <remarks>
-        /// Unlike the other providers this library supports, Oracle needs to know each column's actual data type to
-        /// build safe <c>CAST</c> expressions for its update-range, insert-range, and upsert-range commands. The
-        /// first call for a given <typeparamref name="TEntity"/> and connection queries Oracle's data dictionary
-        /// and caches the result; later calls for the same combination return immediately without hitting the
+        /// Oracle needs to know each column's actual data type to build safe <c>CAST</c> expressions for its update-range and
+        /// upsert-range commands. The first call for a given <typeparamref name="TEntity"/> and connection queries Oracle's data
+        /// dictionary and caches the result; later calls for the same combination return immediately without hitting the
         /// database again. If <paramref name="connection"/> is closed when this runs, it is opened and closed for
         /// the duration of the query.
         /// <para>
-        /// Calling this ahead of time is required before using <see cref="UpdateRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>,
-        /// <see cref="InsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>, or
-        /// <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/> directly. The
-        /// corresponding <c>UpdateRange</c>/<c>UpdateRangeAsync</c>, <c>InsertRange</c>/<c>InsertRangeAsync</c>, and
+        /// Calling this ahead of time is required before using <see cref="UpdateRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>
+        /// or <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/> directly, unless the
+        /// latter is called with <c>populateIds</c>. The corresponding <c>UpdateRange</c>/<c>UpdateRangeAsync</c> and
         /// <c>UpsertRange</c>/<c>UpsertRangeAsync</c> execution methods in this class call it automatically and do not need it called first.
         /// </para>
         /// </remarks>
@@ -712,6 +710,13 @@ namespace Forget.Oracle.Extensions
         /// Every property that is not marked <see cref="NotMappedAttribute"/> or as database-generated
         /// is included in the generated <c>INSERT</c>, including the identifier property
         /// unless it is itself database-generated.
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the value the database
+        /// generated is read back and set on <paramref name="entity"/>.
+        /// Only a number, a <see cref="string"/> or a <c>byte[]</c> can be read back: with a property of any other type
+        /// the row is inserted and the entity keeps the value it had. Reading the value back requires the privilege to
+        /// read the table, not only to insert into it.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.
@@ -887,10 +892,15 @@ namespace Forget.Oracle.Extensions
         /// themselves; otherwise, a new row is inserted using every property that is not database-generated.
         /// </para>
         /// <para>
-        /// A <c>MERGE</c> is not atomic against a concurrent insert of the same key: when two sessions upsert a key
-        /// that does not exist yet at the same moment, both decide it is not matched, and the second insert fails with
-        /// <c>ORA-00001</c> (unique constraint violated). Forget does not retry. If your workload can do this, handle that
-        /// error and call again: by then the row exists, and it is updated.
+        /// The columns to match on should be covered by a <c>UNIQUE</c> or primary key constraint in the database, as for
+        /// any upsert: when two sessions insert the same new key at the same moment, the constraint lets only one of them do
+        /// it, and the other gets <c>ORA-00001</c>.
+        /// </para>
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the identifier of the row that was
+        /// inserted or updated is read back and set on <paramref name="entity"/>, with the same limits as <c>Insert</c>. In that case
+        /// this executes a PL/SQL block instead of a <c>MERGE</c>: an <c>UPDATE</c> that matches the row in the same way, followed by an
+        /// <c>INSERT</c> that runs only if no row was updated.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
@@ -1019,8 +1029,15 @@ namespace Forget.Oracle.Extensions
         /// <param name="commandTimeout">The number of seconds to wait before timing out, or <see langword="null"/> to use the default timeout.</param>
         /// <returns>The total number of rows affected across all round trips.</returns>
         /// <remarks>
-        /// Each round trip executes a <c>MERGE</c> statement that matches existing rows by identifier and updates
-        /// them; rows with no match in the table are left untouched, and no new rows are inserted.
+        /// Each round trip executes an <c>UPDATE</c> statement that matches existing rows by identifier; rows with no match in
+        /// the table are left untouched, and no new rows are inserted.
+        /// <para>
+        /// The rows are sent as one array per column (ODP.NET's array binding), and Oracle executes the statement once for each,
+        /// in order: with the same key twice, the last entity wins.
+        /// When a row fails, the exception is <c>ORA-24381</c>, the error of each row that failed is in
+        /// <see cref="OracleException.Errors"/>, and no row of that round trip is written, also when
+        /// <paramref name="transaction"/> is provided.
+        /// </para>
         /// <para>
         /// This automatically ensures the database's metadata for <typeparamref name="TEntity"/> is loaded
         /// on <paramref name="connection"/> before building any commands, so, unlike
@@ -1053,6 +1070,12 @@ namespace Forget.Oracle.Extensions
         /// <typeparam name="TEntity">The entity type to insert.</typeparam>
         /// <param name="connection">The connection to execute the insert on.</param>
         /// <param name="entities">The entities to insert.</param>
+        /// <param name="populateIds">
+        /// <see langword="true"/> to set the key generated by the database on each entity, which usually takes longer
+        /// than inserting alone. It requires the key to be marked with <see cref="DatabaseGeneratedAttribute"/> and to have
+        /// a setter. If <paramref name="entities"/> is a query that creates its entities, such as a <c>Select</c>, reading it
+        /// again gives new ones without their keys: pass a list or an array instead.
+        /// </param>
         /// <param name="batchSize">
         /// The maximum number of entities inserted by a single round trip. When less than or equal to zero, every
         /// entity is inserted in a single round trip.
@@ -1065,10 +1088,11 @@ namespace Forget.Oracle.Extensions
         /// is included in the generated <c>INSERT</c>, including the identifier property
         /// unless it is itself database-generated.
         /// <para>
-        /// This automatically ensures the database's metadata for <typeparamref name="TEntity"/> is loaded
-        /// on <paramref name="connection"/> before building any commands, so, unlike
-        /// <see cref="InsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>, calling
-        /// <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c> first is not required.
+        /// The rows are sent as one array per column (ODP.NET's array binding), and Oracle executes the statement once for each,
+        /// in order: a row that refers to another one of the same call must come after it.
+        /// When a row fails, the exception is <c>ORA-24381</c>, the error of each row that failed is in
+        /// <see cref="OracleException.Errors"/>, and no row of that round trip is written, also when
+        /// <paramref name="transaction"/> is provided.
         /// </para>
         /// <para>
         /// When no <paramref name="transaction"/> is provided, this method begins one, commits it on success, and
@@ -1078,16 +1102,25 @@ namespace Forget.Oracle.Extensions
         /// If <paramref name="connection"/> is closed when this method is called and it owns the transaction,
         /// it also opens and closes the connection for the duration of the operation.
         /// </para>
+        /// <para>
+        /// When <paramref name="populateIds"/> is <see langword="true"/>, the keys are set once every row has been
+        /// inserted and the transaction this method began has been committed, so if it fails the entities keep the
+        /// keys they had. When an explicit <paramref name="transaction"/> is rolled back afterwards, they keep the new
+        /// ones.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
         /// <exception cref="ArgumentException"><paramref name="transaction"/> does not belong to <paramref name="connection"/>.</exception>
-        public static int InsertRange<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, int batchSize = 500, OracleTransaction? transaction = null, int? commandTimeout = null) where TEntity : class
+        /// <exception cref="InvalidOperationException">
+        /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
+        /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or was not returned by the database.
+        /// </exception>
+        public static int InsertRange<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500, OracleTransaction? transaction = null, int? commandTimeout = null) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            DbExecutionStrategy.Instance.LoadDbCacheImplAsync<TEntity>(connection, true, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
-            return DbExecutionStrategy.Instance.InsertRangeImplAsync(connection, true, entities, batchSize, 0, transaction, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
+            return DbExecutionStrategy.Instance.InsertRangeImplAsync(connection, true, entities, populateIds, batchSize, 0, transaction, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
         }
 
         /// <summary>
@@ -1221,6 +1254,13 @@ namespace Forget.Oracle.Extensions
         /// <typeparam name="TEntity">The entity type to upsert.</typeparam>
         /// <param name="connection">The connection to execute the upsert on.</param>
         /// <param name="entities">The entities to insert or update.</param>
+        /// <param name="populateIds">
+        /// <see langword="true"/> to set on each entity the key generated by the database for its row, whether it is
+        /// inserted or updated, which usually takes longer than upserting alone. It requires the key to be marked with
+        /// <see cref="DatabaseGeneratedAttribute"/> and to have a setter. If <paramref name="entities"/> is a query that
+        /// creates its entities, such as a <c>Select</c>, reading it again gives new ones without their keys: pass a list
+        /// or an array instead.
+        /// </param>
         /// <param name="batchSize">
         /// The maximum number of entities upserted by a single round trip. When less than or equal to zero, every
         /// entity is upserted in a single round trip.
@@ -1242,9 +1282,21 @@ namespace Forget.Oracle.Extensions
         /// database-generated.
         /// </para>
         /// <para>
+        /// When <paramref name="populateIds"/> is <see langword="true"/>, each round trip executes a PL/SQL block instead
+        /// of a <c>MERGE</c>: for each entity, an <c>UPDATE</c> that matches the row in the same way, followed by an
+        /// <c>INSERT</c> that runs only if no row was updated.
+        /// </para>
+        /// <para>
+        /// Unless <paramref name="populateIds"/> is <see langword="true"/>, the rows are sent as one array per column (ODP.NET's
+        /// array binding), and Oracle executes the statement once for each, in order: with the same key twice, the last entity wins.
+        /// When a row fails, the exception is <c>ORA-24381</c>, the error of each row that failed is in
+        /// <see cref="OracleException.Errors"/>, and no row of that round trip is written, also when
+        /// <paramref name="transaction"/> is provided.
+        /// </para>
+        /// <para>
         /// This automatically ensures the database's metadata for <typeparamref name="TEntity"/> is loaded
         /// on <paramref name="connection"/> before building any commands, so, unlike
-        /// <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, int)"/>, calling
+        /// <see cref="UpsertRangeCommands{TEntity}(OracleConnection, IEnumerable{TEntity}, bool, int)"/>, calling
         /// <c>LoadDbCache</c> or <c>LoadDbCacheAsync</c> first is not required.
         /// </para>
         /// <para>
@@ -1256,22 +1308,33 @@ namespace Forget.Oracle.Extensions
         /// it also opens and closes the connection for the duration of the operation.
         /// </para>
         /// <para>
-        /// A <c>MERGE</c> is not atomic against a concurrent insert of the same key. When two sessions upsert a key
-        /// that does not exist yet, both decide it is not matched, and the second insert fails with <c>ORA-00001</c>
-        /// (unique constraint violated). Overlapping keys can also make a session the victim of a deadlock
-        /// (<c>ORA-00060</c>). Forget does not retry: handle these errors and call again, and the other session's rows
-        /// are updated. When this method owns the transaction, a failed call applies none of its rows.
+        /// When <paramref name="populateIds"/> is <see langword="true"/>, the keys are set once every row has been
+        /// written and the transaction this method began has been committed, so if it fails the entities keep the
+        /// keys they had. When an explicit <paramref name="transaction"/> is rolled back afterwards, they keep the new
+        /// ones.
+        /// </para>
+        /// <para>
+        /// The columns to match on should be covered by a <c>UNIQUE</c> or primary key constraint in the database, as for
+        /// any upsert: when two sessions insert the same new key at the same moment, the constraint lets only one of them do
+        /// it, and the other gets <c>ORA-00001</c>, reported as described above.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
         /// <exception cref="ArgumentException"><paramref name="transaction"/> does not belong to <paramref name="connection"/>.</exception>
-        public static int UpsertRange<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, int batchSize = 500, OracleTransaction? transaction = null, int? commandTimeout = null) where TEntity : class
+        /// <exception cref="InvalidOperationException">
+        /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
+        /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or was not returned by the database.
+        /// </exception>
+        public static int UpsertRange<TEntity>(this OracleConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500, OracleTransaction? transaction = null, int? commandTimeout = null) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            DbExecutionStrategy.Instance.LoadDbCacheImplAsync<TEntity>(connection, true, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
-            return DbExecutionStrategy.Instance.UpsertRangeImplAsync(connection, true, entities, batchSize, 0, transaction, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
+
+            if (!populateIds)
+                DbExecutionStrategy.Instance.LoadDbCacheImplAsync<TEntity>(connection, true, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
+
+            return DbExecutionStrategy.Instance.UpsertRangeImplAsync(connection, true, entities, populateIds, batchSize, 0, transaction, commandTimeout, CancellationToken.None).GetAwaiter().GetResult();
         }
 
         /// <summary>

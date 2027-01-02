@@ -682,6 +682,12 @@ namespace Forget.MySql.Extensions
         /// Every property that is not marked <see cref="NotMappedAttribute"/> or as database-generated
         /// is included in the generated <c>INSERT</c>, including the identifier property
         /// unless it is itself database-generated.
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the command also reads back the
+        /// value the database generates.
+        /// Only a numeric <c>AUTO_INCREMENT</c> identifier can be read back: with any other one, for example a
+        /// <c>DEFAULT (UUID())</c>, the row is inserted and the entity keeps the value it had.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.
@@ -838,6 +844,17 @@ namespace Forget.MySql.Extensions
         /// the row's key. For this command to update rather than duplicate an existing row, the columns you intend
         /// to match on must already be covered by a <c>UNIQUE</c> or primary key constraint in the database.
         /// </para>
+        /// <para>
+        /// When a property of the key is marked with <c>DatabaseGeneratedOption.Identity</c>, as when no property is marked with
+        /// <see cref="UpsertKeyAttribute"/> and the database generates the identifier, and the key has a value, the command is an
+        /// <c>UPDATE</c> of the row with that key, followed by an <c>INSERT</c> that runs only if there is no such row. An
+        /// entity whose key has no value (zero, empty or <see langword="null"/>) is a new row, and is written with the
+        /// statement described above.
+        /// </para>
+        /// <para>
+        /// When the identifier property is marked as database-generated and has a setter, the command also reads back the
+        /// identifier of the row that is inserted or updated, with the same limits as <c>InsertCommand</c>.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entity"/> is <see langword="null"/>.
@@ -878,7 +895,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> GetByIdRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable ids, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -918,7 +935,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> GetByIdRangeCommands<TEntity, TKey>(this MySqlConnection connection, IEnumerable<TKey> ids, int batchSize = 500) where TEntity : class where TKey : notnull
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.GetByIdRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -942,7 +959,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.UpdateRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.UpdateRangeCommands(connection, entities, batchSize, 0)];
         }
 
         /// <summary>
@@ -951,6 +968,11 @@ namespace Forget.MySql.Extensions
         /// <typeparam name="TEntity">The entity type to insert.</typeparam>
         /// <param name="connection">The connection used to build the commands.</param>
         /// <param name="entities">The entities to insert.</param>
+        /// <param name="populateIds">
+        /// <see langword="true"/> to build commands that also return the key the database generates for each entity, in
+        /// the order of <paramref name="entities"/>, as <c>InsertRange</c> does to set it on them. It requires the key to
+        /// be marked with <see cref="DatabaseGeneratedAttribute"/> and to have a setter.
+        /// </param>
         /// <param name="batchSize">
         /// The maximum number of entities inserted by a single command. When less than or equal to zero, every
         /// entity is inserted by a single command.
@@ -967,10 +989,14 @@ namespace Forget.MySql.Extensions
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
+        /// <exception cref="InvalidOperationException">
+        /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
+        /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
+        /// </exception>
+        public static IReadOnlyList<DbCommandInfo> InsertRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.InsertRangeCommands(connection, entities, populateIds, batchSize, 0)];
         }
 
         /// <summary>
@@ -993,7 +1019,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.DeleteRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands(connection, entities, batchSize, 0)];
         }
 
         /// <summary>
@@ -1026,7 +1052,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable ids, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.DeleteRangeCommands<TEntity>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands<TEntity>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -1066,7 +1092,7 @@ namespace Forget.MySql.Extensions
         public static IReadOnlyList<DbCommandInfo> DeleteRangeCommands<TEntity, TKey>(this MySqlConnection connection, IEnumerable<TKey> ids, int batchSize = 500) where TEntity : class where TKey : notnull
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.DeleteRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.DeleteRangeCommands<TEntity, TKey>(connection, ids, batchSize, 0)];
         }
 
         /// <summary>
@@ -1076,6 +1102,11 @@ namespace Forget.MySql.Extensions
         /// <typeparam name="TEntity">The entity type to upsert.</typeparam>
         /// <param name="connection">The connection used to build the commands.</param>
         /// <param name="entities">The entities to insert or update.</param>
+        /// <param name="populateIds">
+        /// <see langword="true"/> to build commands that also return the key of the row of each entity, whether it is
+        /// inserted or updated, in the order of <paramref name="entities"/>, as <c>UpsertRange</c> does to set it on them.
+        /// It requires the key to be marked with <see cref="DatabaseGeneratedAttribute"/> and to have a setter.
+        /// </param>
         /// <param name="batchSize">
         /// The maximum number of entities upserted by a single command. When less than or equal to zero, every
         /// entity is upserted by a single command.
@@ -1097,14 +1128,25 @@ namespace Forget.MySql.Extensions
         /// the row's key. For these commands to update rather than duplicate existing rows, the columns you intend
         /// to match on must already be covered by a <c>UNIQUE</c> or primary key constraint in the database.
         /// </para>
+        /// <para>
+        /// When a property of the key is marked with <c>DatabaseGeneratedOption.Identity</c>, as when no property is marked with
+        /// <see cref="UpsertKeyAttribute"/> and the database generates the identifier, and the key of an entity has a value,
+        /// the commands contain for the entities like it an <c>UPDATE</c> of the rows with those keys, followed by an
+        /// <c>INSERT</c> of the ones that are not in the table. An entity whose key has no value (zero, empty or
+        /// <see langword="null"/>) is a new row, and is written with the statement described above.
+        /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="connection"/> or <paramref name="entities"/> is <see langword="null"/>.
         /// </exception>
-        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, int batchSize = 500) where TEntity : class
+        /// <exception cref="InvalidOperationException">
+        /// <paramref name="populateIds"/> is <see langword="true"/> and the key is not marked with
+        /// <see cref="DatabaseGeneratedAttribute"/>, has no setter, or can't be returned by the database.
+        /// </exception>
+        public static IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(this MySqlConnection connection, IEnumerable<TEntity> entities, bool populateIds = false, int batchSize = 500) where TEntity : class
         {
             DbCommandStrategy.Instance.LoadRuntimeCache<TEntity>(connection);
-            return DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, batchSize, 0);
+            return [.. DbCommandStrategy.Instance.UpsertRangeCommands(connection, entities, populateIds, batchSize, 0)];
         }
 
         /// <summary>

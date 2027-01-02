@@ -1,5 +1,6 @@
 using Forget.Oracle.Extensions;
 using Oracle.ManagedDataAccess.Client;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Data;
 using System.Data.Common;
 
@@ -31,6 +32,16 @@ namespace Forget.Tests.Oracle
         }
 
         private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+        /// <summary>A row of the <c>Widget</c> table whose name can't be read when its <c>Id</c> is 451.</summary>
+        [Table("Widget", Schema = "dbo")]
+        private sealed class UnreadableWidget
+        {
+            public int Id { get; set; }
+            public string Name => Id == 451 ? throw new InvalidOperationException("The name can't be read.") : "tx";
+            public int IsActive { get; set; } = 1;
+            public decimal Price { get; set; } = 1m;
+        }
 
         private static Widget NewWidget(int id, string name = "tx") => new() { Id = id, Name = name, IsActive = 1, Price = 1m };
 
@@ -125,6 +136,25 @@ namespace Forget.Tests.Oracle
 
             Assert.Null(await _fixture.Connection.GetByIdAsync<Widget>(420, cancellationToken: Ct));
             Assert.NotNull(await _fixture.Connection.GetByIdAsync<Widget>(421, cancellationToken: Ct));
+            Assert.Equal(ConnectionState.Open, _fixture.Connection.State);
+        }
+
+        [Fact]
+        public async Task ARangeWriteWhoseLaterBatchCannotBePrepared_LeavesNothingOfItBehind()
+        {
+            // The rows are prepared one batch at a time, so the first (450) is already written when the second (451) can't be read.
+            UnreadableWidget[] widgets = [new() { Id = 450 }, new() { Id = 451 }];
+
+            using (OracleTransaction tx = _fixture.Connection.BeginTransaction())
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => _fixture.Connection.InsertRangeAsync(widgets, batchSize: 1, transaction: tx, cancellationToken: Ct));
+                Assert.NotNull(await _fixture.Connection.GetByIdAsync<Widget>(450, transaction: tx, cancellationToken: Ct));
+                tx.Rollback();
+            }
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => _fixture.Connection.InsertRangeAsync(widgets, batchSize: 1, cancellationToken: Ct));
+
+            Assert.Empty(await _fixture.Connection.GetByIdRangeAsync<Widget>(new[] { 450, 451 }, cancellationToken: Ct));
             Assert.Equal(ConnectionState.Open, _fixture.Connection.State);
         }
 

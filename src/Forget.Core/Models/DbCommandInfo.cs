@@ -24,6 +24,8 @@ namespace Forget.Core.Models
         /// </summary>
         public DynamicParameters? Parameters { get; }
 
+        internal int RowCount { get; init; }
+
         /// <summary>
         /// Initializes a new instance of the <see cref="DbCommandInfo"/> class.
         /// </summary>

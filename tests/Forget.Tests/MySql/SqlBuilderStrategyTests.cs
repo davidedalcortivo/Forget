@@ -114,6 +114,38 @@ namespace Forget.Tests.MySql
         }
 
         [Fact]
+        public void Insert_WithAGeneratedKey_ResetsAndReadsLastInsertId()
+        {
+            string sql = _strategy.InsertSqlBuilder<GeneratedIntRow>().Render("<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "DO LAST_INSERT_ID(0);",
+                "INSERT INTO `GeneratedInt` (",
+                "    `Name`",
+                ")",
+                "VALUES (",
+                "<<VALUES>>",
+                ");",
+                "",
+                "SELECT",
+                "    NULLIF(CAST(LAST_INSERT_ID() AS SIGNED), 0) AS `Id`;"), sql);
+        }
+
+        [Fact]
+        public void Insert_WithAGeneratedKeyThatCannotBeReadBack_IsAPlainInsert()
+        {
+            string sql = _strategy.InsertSqlBuilder<GeneratedUuidRow>().Render("<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "INSERT INTO `GeneratedUuid` (",
+                "    `Name`",
+                ")",
+                "VALUES (",
+                "<<VALUES>>",
+                ");"), sql);
+        }
+
+        [Fact]
         public void Delete_HasWhereSlotRightAfterTableName()
         {
             string sql = _strategy.DeleteSqlBuilder<Widget>().Render("<<WHERE>>");
@@ -144,6 +176,124 @@ namespace Forget.Tests.MySql
                 "    `Quantity` = `new`.`Quantity`,",
                 "    `IsActive` = `new`.`IsActive`,",
                 "    `Price` = `new`.`Price`;"), sql);
+        }
+
+        [Fact]
+        public void Upsert_WithAGeneratedKey_AlsoReadsTheIdOfTheRowItUpdates()
+        {
+            string sql = _strategy.UpsertSqlBuilder<UpsertProduct>().Render("<<VALUES>>");
+
+            Assert.Equal(Golden(
+                "DO LAST_INSERT_ID(0);",
+                "INSERT INTO `dbo`.`UpsertProduct` (",
+                "    `Sku`,",
+                "    `Name`,",
+                "    `Stock`",
+                ")",
+                "VALUES (",
+                "<<VALUES>>",
+                ") AS `new`",
+                "ON DUPLICATE KEY UPDATE",
+                "    `Name` = `new`.`Name`,",
+                "    `Stock` = `new`.`Stock`,",
+                "    `Id` = IF(LAST_INSERT_ID(`dbo`.`UpsertProduct`.`Id`), `dbo`.`UpsertProduct`.`Id`, `dbo`.`UpsertProduct`.`Id`);",
+                "",
+                "SELECT",
+                "    NULLIF(CAST(LAST_INSERT_ID() AS SIGNED), 0) AS `Id`;"), sql);
+        }
+
+        [Fact]
+        public void Insert_WithAnUnsignedLongKey_ReadsItWithoutASign()
+        {
+            string sql = _strategy.InsertSqlBuilder<GeneratedUuidShortRow>().Render("<<VALUES>>");
+
+            Assert.EndsWith(Golden("SELECT", "    NULLIF(LAST_INSERT_ID(), 0) AS `Id`;"), sql);
+        }
+
+        [Fact]
+        public void UpsertRange_OnAGeneratedKeyWithoutAValue_IsTheNativeStatement()
+        {
+            string sql = _strategy.UpsertRangeSqlBuilder<GeneratedIntRow>().Render("<<ROWS>>");
+
+            Assert.Equal(Golden(
+                "INSERT INTO `GeneratedInt` (",
+                "    `Name`",
+                ")",
+                "VALUES",
+                "<<ROWS>>",
+                "AS `new`",
+                "ON DUPLICATE KEY UPDATE",
+                "    `Name` = `new`.`Name`;"), sql);
+        }
+
+        [Fact]
+        public void UpdateInsert_UpdatesThenInsertsIfTheRowDoesNotExist()
+        {
+            string sql = _strategy.UpdateInsertSqlBuilder<GeneratedIntRow>().Render("<<SET>>", "<<KEY>>", "<<VALUES>>", "<<KEY>>", "<<SET>>");
+
+            Assert.Equal(Golden(
+                "DO LAST_INSERT_ID(0);",
+                "UPDATE `GeneratedInt`",
+                "SET",
+                "<<SET>>,",
+                "    `Id` = IF(LAST_INSERT_ID(`GeneratedInt`.`Id`), `GeneratedInt`.`Id`, `GeneratedInt`.`Id`)",
+                "WHERE",
+                "<<KEY>>;",
+                "",
+                "INSERT INTO `GeneratedInt` (",
+                "    `Name`",
+                ")",
+                "SELECT",
+                "<<VALUES>>",
+                "WHERE NOT EXISTS (",
+                "    SELECT",
+                "        1",
+                "    FROM",
+                "        `GeneratedInt`",
+                "    WHERE",
+                "<<KEY>>",
+                ")",
+                "ON DUPLICATE KEY UPDATE",
+                "<<SET>>,",
+                "    `Id` = IF(LAST_INSERT_ID(`GeneratedInt`.`Id`), `GeneratedInt`.`Id`, `GeneratedInt`.`Id`);",
+                "",
+                "SELECT",
+                "    NULLIF(CAST(LAST_INSERT_ID() AS SIGNED), 0) AS `Id`;"), sql);
+        }
+
+        [Fact]
+        public void UpdateInsertRange_UpdatesThenInsertsTheRowsThatDoNotExist()
+        {
+            string sql = _strategy.UpdateInsertRangeSqlBuilder<GeneratedIntRow>().Render("<<ROWS>>", "<<ROWS>>");
+
+            Assert.Equal(Golden(
+                "UPDATE `GeneratedInt` AS `target`",
+                "INNER JOIN (",
+                "<<ROWS>>",
+                ") AS `source` (`Id`, `Name`)",
+                "ON",
+                "    `target`.`Id` = `source`.`Id`",
+                "SET",
+                "    `target`.`Name` = `source`.`Name`;",
+                "",
+                "INSERT INTO `GeneratedInt` (",
+                "    `Name`",
+                ")",
+                "SELECT",
+                "    `source`.`Name`",
+                "FROM (",
+                "<<ROWS>>",
+                ") AS `source` (`Id`, `Name`)",
+                "WHERE NOT EXISTS (",
+                "    SELECT",
+                "        1",
+                "    FROM",
+                "        `GeneratedInt` AS `target`",
+                "    WHERE",
+                "        `target`.`Id` = `source`.`Id`",
+                ")",
+                "ON DUPLICATE KEY UPDATE",
+                "    `Name` = `source`.`Name`;"), sql);
         }
 
         [Fact]

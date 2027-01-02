@@ -77,12 +77,20 @@ namespace Forget.Core.Models
 
         public string Render(params object[] args)
         {
-            return Render(false, args);
+            StringBuilder sqlBuffer = new(_literalsLength);
+            RenderTo(sqlBuffer, args);
+
+            return sqlBuffer.ToString();
         }
 
-        public string RenderWithoutLastTerminator(params object[] args)
+        public void RenderTo(StringBuilder sqlBuffer, params object[] args)
         {
-            return Render(true, args);
+            RenderTo(sqlBuffer, false, args);
+        }
+
+        public void RenderToWithoutLastTerminator(StringBuilder sqlBuffer, params object[] args)
+        {
+            RenderTo(sqlBuffer, true, args);
         }
 
         private void Flush(StringBuilder sqlBuffer, List<Segment> segments)
@@ -97,9 +105,8 @@ namespace Forget.Core.Models
             }
         }
 
-        private string Render(bool excludeLastTerminator, params object[] args)
+        private void RenderTo(StringBuilder sqlBuffer, bool excludeLastTerminator, object[] args)
         {
-            StringBuilder sqlBuffer = new(_literalsLength);
             int j = 0;
 
             for (int i = 0; i < _segments.Length; i++)
@@ -133,8 +140,6 @@ namespace Forget.Core.Models
                     }
                 }
             }
-
-            return sqlBuffer.ToString();
         }
     }
 }

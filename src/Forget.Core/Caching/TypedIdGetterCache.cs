@@ -1,4 +1,4 @@
-using Forget.Core.Utilities;
+﻿using Forget.Core.Utilities;
 
 
 namespace Forget.Core.Caching

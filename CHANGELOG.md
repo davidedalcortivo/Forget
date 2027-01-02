@@ -5,6 +5,155 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `Insert` and `Upsert`, with their `Async` versions, read back the key the database generated and set it on the entity,
+  when the key is marked with `[DatabaseGenerated]` and has a setter. After an `Upsert` it is the key of the row that was
+  inserted or updated. An entity whose key is not marked is written exactly as before. The key can't be read back, and
+  the entity keeps the value it had, on MySQL when it is not an `AUTO_INCREMENT` number, on Oracle when the property is not
+  a number, a `string` or a `byte[]`, and on SQL Server when it is a number that comes from a sequence.
+- `InsertRange` and `UpsertRange`, with their `Async` versions, have a new optional parameter, `populateIds`. With `true`,
+  they set on each entity the key the database generated for its row, once every row has been written. After an
+  `UpsertRange` it is the key of the row that was inserted or updated. The key must be marked with `[DatabaseGenerated]`
+  and have a setter. When the database can't give the keys back, the call fails and rolls back its own transaction. It is
+  `false` by default because it usually takes longer. With a local database, inserting 1,000 rows of 8 columns takes
+  about 125 ms instead of 30 on MySQL, 25 instead of 18 on Oracle, 45 instead of 14 on PostgreSQL and 46 instead of 33
+  on SQL Server. Upserting 1,000 rows, half of them already in the table, takes about 190 ms instead of 38 on MySQL, 115
+  instead of 23 on Oracle, 65 instead of 19 on PostgreSQL and 79 instead of 32 on SQL Server. `InsertRangeCommands` and
+  `UpsertRangeCommands` have the same parameter.
+- Forget.Sqlite, a provider for SQLite on top of Microsoft.Data.Sqlite, with the same methods as the others. `UpdateRange`,
+  `InsertRange` and `UpsertRange` run one statement per row in one transaction and have no `batchSize`, because SQLite has
+  no round trips to save. The README has a type handler for the types that Dapper can't read from SQLite, such as `Guid`.
+- A sample that runs without installing a database: `dotnet run --project samples/Forget.Sample`.
+- Every package now contains a build for .NET 10 next to the one for .NET 8, and NuGet picks the right one. A project
+  that targets .NET 8 or .NET 9 uses the .NET 8 build, with the same drivers as before.
+
+### Changed
+
+- In a project that targets .NET 10 or later, Forget.PostgreSql now depends on Npgsql 11.0.0 (it was 10.0.4) and
+  Forget.SqlServer on Microsoft.Data.SqlClient 8.0.0 (it was 7.1.2). They are new major versions: the release notes of
+  [Npgsql](https://www.npgsql.org/doc/release-notes/11.0.html) and
+  [Microsoft.Data.SqlClient](https://github.com/dotnet/SqlClient/releases/tag/v8.0.0) list the changes that can affect
+  your own code or connection string. If such a project also references one of these packages directly, it needs a
+  change:
+  - Microsoft.Data.SqlClient 7.x: update it to 8.0.0 or remove it, otherwise the restore fails with NU1605. Its
+    companion packages, such as Microsoft.Data.SqlClient.Extensions.Azure, must be updated to 8.0.0 too (NU1107).
+  - Npgsql 10.x: update it to 11.0.0 or remove it, otherwise the restore fails with NU1605.
+  - Npgsql.DependencyInjection: remove it, because Npgsql 11 already contains it and the calls to
+    `AddNpgsqlDataSource` become ambiguous (CS0121).
+- In the same projects, Forget.SqlServer also depends on Microsoft.Bcl.Cryptography 10.0.16, because
+  Microsoft.Data.SqlClient 8.0.0 asks for a version affected by CVE-2026-128145.
+- `Insert` of an entity with a generated key needs the right to read the table, not only to insert into it, on Oracle and
+  PostgreSQL, and on SQL Server when the key is not a number. A database user who can only insert gets an error from
+  `Insert` and can call `InsertRange([entity])`, which doesn't read the key back.
+- `InsertCommand` and `UpsertCommand` return the statement that `Insert` and `Upsert` run, so for an entity with a
+  generated key it also contains the part that reads the key back. On Oracle, `UpsertCommand` then returns a PL/SQL
+  block instead of a `MERGE`: executing it returns -1, and the number of rows is in the output parameter `p_1`.
+- In `InsertRange` and `UpsertRange`, and in their `Async` and `Commands` versions, `populateIds` comes right after the
+  entities. Code that passes `batchSize` or the transaction by position, such as `InsertRange(products, 100)`, no longer
+  compiles: pass them by name, `InsertRange(products, batchSize: 100)`.
+- On Oracle, `UpdateRange`, `InsertRange` and `UpsertRange` run the statement for one row with one array per column (the
+  array binding of ODP.NET), instead of a statement with one parameter for each value. With a local database, 1,000 rows
+  of 8 columns with some nulls and decimals went from about 1,660 to 16 ms with `UpdateRange`, from 840 to 18 with
+  `InsertRange` and from 1,620 to 23 with `UpsertRange`. The first insert of 10,000 rows went from 10.7 to 0.3 s. Dapper
+  still prepares each value, so the types, the type handlers and the nulls work as before. What changes, because Oracle
+  now checks the rows one at a time and not all together:
+  - When a row can't be written, the call fails with `ORA-24381`, and the errors of the rows, such as `ORA-00001`, are
+    in `OracleException.Errors`. Code that looks at `OracleException.Number` needs a change. As before, no row of the
+    command is written, also in a transaction of yours.
+  - `UpdateRange` can't swap two values of a `UNIQUE` column between two rows, and `InsertRange` needs a parent row
+    before its children when both are in the same table.
+  - When two entities have the same key, `UpdateRange` and `UpsertRange` write both and the last one wins. Before, they
+    failed with `ORA-30926` or `ORA-00001`.
+  - `InsertRangeCommands` no longer needs `LoadDbCache`.
+  - A type handler that gives two unrelated types to the values of a column, such as a number and a text, needs a
+    `batchSize` of 1.
+  - `UpsertRange` with `populateIds` is still a PL/SQL block with one parameter for each value.
+- On PostgreSQL, `UpdateRange`, `InsertRange` and `UpsertRange` send one array per column too, and the statement reads
+  the rows with `unnest`. In the same test, `UpdateRange` went from about 38 to 26 ms, `InsertRange` from 26 to 14 and
+  `UpsertRange` from 28 to 19. A `string` can now be written to a `jsonb`, `json`, `xml`, `uuid`, `inet` or enum column
+  by `InsertRange` and `UpsertRange` too, as `UpdateRange` already did. The type of each array comes from the columns of
+  the table, so `InsertRangeCommands` and `UpsertRangeCommands` now need `LoadDbCache` first, as `UpdateRangeCommands`
+  did. The other methods load what they need by themselves. An entity with an array column, such as `text[]`, still
+  sends one parameter for each value, and so does `populateIds`.
+- On SQL Server, the same test went from about 720 to 34 ms with `UpdateRange`, from 615 to 33 with `InsertRange` and
+  from 890 to 32 with `UpsertRange`. Inserting 10,000 rows for the first time went from 7.2 to 0.4 s. The rows of a
+  column now declare the same type and the same length, and the commands of a large write share the same SQL, so it is
+  compiled once. A null was sent as text, and SqlClient declares a decimal with the digits of its value and a `byte[]`
+  with its length, so almost every call had to be compiled again. The values written are the same.
+- On every provider, the text of a multi-row write is built once in memory and not three times, and the commands with
+  the same text share it, so large writes allocate less and trigger fewer full garbage collections.
+- On every provider, the multi-row methods create each command when it is time to send it, and no longer all of them
+  first, so the values of every row are not in memory together. With a local database, inserting 200,000 rows took at
+  most about 60 MB instead of 360 on MySQL, 9 instead of 36 on Oracle, 9 instead of 38 on PostgreSQL and 51 instead of
+  465 on SQL Server. The commands are the same. When a property throws an exception while Forget reads it, the rows of
+  the commands already sent are in the transaction: Forget rolls back its own, and in one of yours that is up to you.
+- The parameters of the commands returned by the `*RangeCommands` methods have other names. On Oracle and PostgreSQL
+  there is one for each column, with the name of the property, and it contains the values of all the rows:
+  `Parameters.Get<IReadOnlyList<object?>>("Name")`. Where there is still one for each value, as on MySQL and SQL Server,
+  they are numbered from 0 in each command, so the second command starts from `Name_0` too, not from `Name_500`. The SQL
+  and its parameters still go together, so running the commands is the same as before.
+- On SQL Server, parameters are sent by position instead of by name (`SqlCommand.EnableOptimizedParameterBinding`),
+  because the server looks up each name. A filter with a list of 2,000 ids went from about 48 to 8 ms, and
+  `GetByIdRange` and `DeleteRange` gain the same way. With few parameters nothing changes, and a command with an output
+  parameter, such as `Insert` with an `IDENTITY` key, still sends the names.
+- On Oracle, parameters are sent by position too (`OracleCommand.BindByName`), when the SQL contains each of them once
+  and in order, as in a filter with a list. ODP.NET looks up each name in the whole list.
+- On Oracle, `CLOB` and `BLOB` columns are read together with their row. ODP.NET read each one with a round trip of its
+  own, so 200 rows with a short `CLOB` and `BLOB` took about 210 ms and now take 6.
+- On Oracle, the types of the columns that `UpdateRange` and `UpsertRange` need are read with one query on
+  `ALL_TAB_COLUMNS`, instead of a PL/SQL block that tried conversions on the server until one worked. With a table of 40
+  columns it went from about 15 to 8 ms, once per entity and database. A value too long for a `RAW` column now gives
+  `ORA-12899`, as in `Insert`, and not `ORA-25137`.
+- On every provider, `UpdateRange` and `UpsertRange` send only the columns they use. They also sent the ones that the
+  database computes and, in an upsert with a `[UpsertKey]`, the generated identifier. On SQL Server, which has a limit on
+  the parameters of a command, an `UpsertRange` of 2,000 rows with both went from about 88 to 74 ms.
+- `GetByIdRange` on a closed connection opens it once, and not once for every command.
+- README: a new "Methods" section lists every method with what it takes and an example, the filters by property name list
+  every operator, and "Working with AI agents" has a few lines to copy into the `AGENTS.md` or `CLAUDE.md` of a project,
+  so that a coding agent uses Forget there.
+
+### Removed
+
+- `LoadDbCache` and `LoadDbCacheAsync` on MySQL. They did the same as `LoadRuntimeCache`, because Forget doesn't need the
+  types of the columns there: call that one instead, or nothing at all, since every method calls it by itself.
+
+### Fixed
+
+- `Upsert` and `UpsertRange` on MySQL and PostgreSQL inserted a second row instead of updating the one that existed,
+  when the entity had no `[UpsertKey]` and its key was marked with
+  `[DatabaseGenerated(DatabaseGeneratedOption.Identity)]`. Now a row whose key exists is updated, and any other one is
+  inserted, as on Oracle and SQL Server. On MySQL, if the row with that key exists and the entity has a value that
+  another row already has in a `UNIQUE` index, the call now fails with error 1062, as on the other providers. Before, it
+  changed the other row. Also on MySQL, a row updated by its key counts as 1 row, because it is a plain `UPDATE`, and
+  not as the 2 that MySQL returns for `ON DUPLICATE KEY UPDATE`.
+- On SQL Server, writing an entity with a `byte[]` property that is `null` failed with "Implicit conversion from data
+  type nvarchar to varbinary is not allowed", in every insert, update and upsert, single or multi-row. The `null` is now
+  sent as binary. The other providers were not affected.
+- A filter that takes a value from another object, such as `x => x.CustomerId == customer.Id`, failed with
+  `NotSupportedException` when a base class declares that property and the application had already used it, in another
+  filter, with a different class that inherits it.
+- A selector that goes through another object, such as `x => x.Category.Name` in a `FilterDescriptor`, a
+  `SortDescriptor` or an aggregate, used the `Name` column of the entity itself, without an error. It is now refused with
+  an `ArgumentException`.
+- `DeleteRange` with an entity whose key is `null` failed with a `NullReferenceException` when it was the first one.
+  Otherwise, when the key was a number, it deleted the row with key 0, if there was one. Such an entity is now skipped,
+  as in `Delete`.
+- `GetFirst`, `GetFirstOrDefault` and `GetPage` sort by the key when there are no sort descriptors, but when the caller
+  passed an empty list they added the key to that list too.
+- On SQL Server, `UpdateRange`, `InsertRange` and `UpsertRange` on columns encrypted with Always Encrypted failed with
+  "Operand type clash" when some values were null, or were decimals with a different number of digits.
+- A text longer than its column was cut without an error by `UpdateRange` on PostgreSQL, and by `UpdateRange`,
+  `InsertRange` and `UpsertRange` on Oracle. Now the call fails, as when you write a single entity: with error `22001`
+  on PostgreSQL, and with `ORA-12899` in `OracleException.Errors` on Oracle.
+- On Oracle, a text or a `byte[]` longer than 32,767 bytes failed with `ORA-01461` in `UpdateRange`, `InsertRange`,
+  `Upsert` and `UpsertRange`. `Update` and `Insert` could already write it.
+- On Oracle, `Update`, `Insert` and `Upsert` failed, usually with `ORA-01745`, when a property had the name of a
+  reserved word, such as `Date`, `Comment`, `Size` or `Level`, or a name that starts with an underscore. The parameter
+  of such a property now has a prefix, as in `p$Date`.
+
 ## [2.5.0] - 2026-12-28
 
 No API changes: a fix to the async methods and dependency updates.

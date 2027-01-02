@@ -2,10 +2,7 @@
 using Forget.Core.Abstractions.Strategies;
 using Forget.Core.Caching;
 using Forget.Core.Models;
-using Forget.Core.Utilities;
-using System.Collections.Immutable;
 using System.Data.Common;
-using System.Reflection;
 using System.Text;
 
 
@@ -21,28 +18,14 @@ namespace Forget.PostgreSql.Strategies
         {
             ArgumentNullException.ThrowIfNull(entity);
 
-            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-            ImmutableDictionary<string, string> columnNamesByPropertyName = EntityInfoCache<TEntity>.ColumnNamesByPropertyName;
-            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
-
             StringBuilder sqlBuffer = new();
             DynamicParameters parameters = new();
 
-            for (int i = 0; i < insertProperties.Length; i++)
-            {
-                string parameterName = insertProperties[i].Name;
-                object? parameterValue = propertyGettersByPropertyName[parameterName](entity);
-
-                sqlBuffer.Append("    ");
-                sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, parameterName, parameterValue);
-                sqlBuffer.AppendSeparator(i, insertProperties.Length, false);
-            }
-
-            string sql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertSql.Render(sqlBuffer);
-            return new(sql, parameters);
+            RenderUpsertSql(sqlBuffer, parameters, entity, string.Empty);
+            return new(sqlBuffer.ToString(), parameters);
         }
 
-        public override IReadOnlyList<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
+        public override IEnumerable<DbCommandInfo> UpdateRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
         {
             ArgumentNullException.ThrowIfNull(entities);
 
@@ -51,60 +34,14 @@ namespace Forget.PostgreSql.Strategies
             if (entityArray.Length == 0)
                 return [];
 
-            string tableName = EntityInfoCache<TEntity>.TableName;
-            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
-            ImmutableDictionary<string, PropertyInfo> propertiesByColumnName = EntityInfoCache<TEntity>.PropertiesByColumnName;
-            ImmutableDictionary<string, Func<TEntity, object?>> propertyGettersByPropertyName = EntityInfoCache<TEntity>.PropertyGettersByPropertyName;
-            SqlTemplate updateRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql;
-
-            string table = SqlDialectStrategy.RenderTable(schemaName, tableName);
-            string connectionId = SqlDialectStrategy.GetConnectionId(connection);
-            IReadOnlyList<DbColumnInfo> columns = DbColumnInfoCache<TEntity>.GetListValue(connectionId);
-
-            PropertyInfo?[] sortProperties = new PropertyInfo?[columns.Count];
-
-            for (int i = 0; i < sortProperties.Length; i++)
-                sortProperties[i] = propertiesByColumnName.GetValueOrDefault(columns[i].Name);
-
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (start, end, parameters) =>
-            {
-                StringBuilder sqlBuffer = new();
-
-                for (int j = start; j < end; j++)
-                {
-                    sqlBuffer.Append("            (ROW(");
-
-                    for (int k = 0; k < sortProperties.Length; k++)
-                    {
-                        PropertyInfo? property = sortProperties[k];
-
-                        if (property is null)
-                        {
-                            sqlBuffer.Append("NULL");
-                        }
-                        else
-                        {
-                            string parameterName = property.Name;
-                            object? parameterValue = propertyGettersByPropertyName[parameterName](entityArray[j]);
-
-                            sqlBuffer.AppendAndBindParameter(SqlDialectStrategy, parameters, $"{parameterName}_{j}", parameterValue);
-                        }
-
-                        sqlBuffer.AppendSeparator(k, sortProperties.Length, true);
-                    }
-
-                    sqlBuffer.Append(")::");
-                    sqlBuffer.Append(table);
-                    sqlBuffer.Append(')');
-                    sqlBuffer.AppendSeparator(j, end, false);
-                }
-
-                return updateRangeSql.Render(sqlBuffer);
-            }, string.Empty, string.Empty);
+            return BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateRangeSql, entityArray, EntityInfoCache<TEntity>.UpdateRangeProperties, batchSize);
         }
 
-        public override IReadOnlyList<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, int batchSize, int chunkSize) where TEntity : class
+        public override IEnumerable<DbCommandInfo> InsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
         {
+            if (populateIds)
+                return base.InsertRangeCommands(connection, entities, populateIds, batchSize, chunkSize);
+
             ArgumentNullException.ThrowIfNull(entities);
 
             TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
@@ -112,23 +49,25 @@ namespace Forget.PostgreSql.Strategies
             if (entityArray.Length == 0)
                 return [];
 
-            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-            SqlTemplate upsertRangeSql = SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertRangeSql;
+            return BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.InsertRangeSql, entityArray, EntityInfoCache<TEntity>.InsertProperties, batchSize);
+        }
 
-            return BuildRangeCommands(entityArray.Length, batchSize, 0, (start, end, parameters) =>
-            {
-                StringBuilder sqlBuffer = new();
+        public override IEnumerable<DbCommandInfo> UpsertRangeCommands<TEntity>(DbConnection connection, IEnumerable<TEntity> entities, bool populateIds, int batchSize, int chunkSize) where TEntity : class
+        {
+            if (populateIds)
+                return BuildGeneratedIdUpsertRangeCommands(entities, batchSize);
 
-                for (int j = start; j < end; j++)
-                {
-                    sqlBuffer.Append("    (");
-                    sqlBuffer.AppendRowParameters(SqlDialectStrategy, parameters, insertProperties, entityArray[j], j);
-                    sqlBuffer.Append(')');
-                    sqlBuffer.AppendSeparator(j, end, false);
-                }
+            ArgumentNullException.ThrowIfNull(entities);
 
-                return upsertRangeSql.Render(sqlBuffer);
-            }, string.Empty, string.Empty);
+            TEntity[] entityArray = entities as TEntity[] ?? [.. entities];
+
+            if (entityArray.Length == 0)
+                return [];
+
+            (TEntity[] keyedEntities, TEntity[] otherEntities) = SplitByGeneratedUpsertKey(entityArray);
+            IEnumerable<DbCommandInfo> keyedCommands = BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpdateInsertRangeSql, keyedEntities, EntityInfoCache<TEntity>.UpdateInsertProperties, batchSize);
+
+            return keyedCommands.Concat(BuildSourceRangeCommands(connection, SqlBuilderCache<TEntity, SqlBuilderStrategy>.UpsertRangeSql, otherEntities, EntityInfoCache<TEntity>.InsertProperties, batchSize));
         }
     }
 }

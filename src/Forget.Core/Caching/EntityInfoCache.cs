@@ -13,14 +13,18 @@ namespace Forget.Core.Caching
         public static string TableName { get; }
         public static string? SchemaName { get; }
         public static PropertyInfo IdProperty { get; }
+        public static DatabaseGeneratedOption IdGeneratedOption { get; }
+        public static Action<TEntity, object>? GeneratedIdSetter { get; }
         public static ImmutableArray<PropertyInfo> Properties { get; }
         public static ImmutableArray<PropertyInfo> UpdateProperties { get; }
         public static ImmutableArray<PropertyInfo> InsertProperties { get; }
         public static ImmutableArray<PropertyInfo> UpsertProperties { get; }
         public static ImmutableArray<PropertyInfo> UpsertKeyProperties { get; }
+        public static ImmutableArray<PropertyInfo> GeneratedUpsertKeyProperties { get; }
+        public static ImmutableArray<PropertyInfo> UpdateRangeProperties { get; }
+        public static ImmutableArray<PropertyInfo> UpdateInsertProperties { get; }
         public static ImmutableDictionary<string, string> ColumnNamesByPropertyName { get; }
         public static ImmutableDictionary<string, PropertyInfo> PropertiesByPropertyName { get; }
-        public static ImmutableDictionary<string, PropertyInfo> PropertiesByColumnName { get; }
         public static ImmutableDictionary<string, Func<TEntity, object?>> PropertyGettersByPropertyName { get; }
         public static ImmutableDictionary<string, PropertyInfo> UpdatePropertiesByPropertyName { get; }
 
@@ -69,6 +73,11 @@ namespace Forget.Core.Caching
                 IdProperty = idNamedProperty;
             }
 
+            IdGeneratedOption = IdProperty.GetCustomAttribute<DatabaseGeneratedAttribute>()?.DatabaseGeneratedOption ?? DatabaseGeneratedOption.None;
+
+            if (IdGeneratedOption > DatabaseGeneratedOption.None && IdProperty.SetMethod is not null)
+                GeneratedIdSetter = PropertyHelper.BuildSetterExpression<TEntity>(IdProperty);
+
             TableAttribute? tableAttribute = entityType.GetCustomAttribute<TableAttribute>();
             TableName = tableAttribute?.Name ?? entityType.Name;
             SchemaName = tableAttribute?.Schema;
@@ -87,9 +96,12 @@ namespace Forget.Core.Caching
             if (UpsertKeyProperties.Length == 0)
                 UpsertKeyProperties = [IdProperty];
 
+            GeneratedUpsertKeyProperties = [.. UpsertKeyProperties.Where(x => x.GetCustomAttribute<DatabaseGeneratedAttribute>()?.DatabaseGeneratedOption == DatabaseGeneratedOption.Identity)];
+            UpdateRangeProperties = [.. Properties.Where(x => x == IdProperty || UpdateProperties.Contains(x))];
+            UpdateInsertProperties = [.. Properties.Where(x => InsertProperties.Contains(x) || UpsertKeyProperties.Contains(x))];
+
             ImmutableDictionary<string, string>.Builder columnNamesByPropertyNameBuilder = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.OrdinalIgnoreCase);
             ImmutableDictionary<string, PropertyInfo>.Builder propertiesByPropertyNameBuilder = ImmutableDictionary.CreateBuilder<string, PropertyInfo>(StringComparer.OrdinalIgnoreCase);
-            ImmutableDictionary<string, PropertyInfo>.Builder propertiesByColumnNameBuilder = ImmutableDictionary.CreateBuilder<string, PropertyInfo>(StringComparer.OrdinalIgnoreCase);
             ImmutableDictionary<string, Func<TEntity, object?>>.Builder propertyGettersByPropertyNameBuilder = ImmutableDictionary.CreateBuilder<string, Func<TEntity, object?>>(StringComparer.OrdinalIgnoreCase);
 
             foreach (PropertyInfo property in Properties)
@@ -100,7 +112,6 @@ namespace Forget.Core.Caching
 
                 columnNamesByPropertyNameBuilder[property.Name] = columnName;
                 propertiesByPropertyNameBuilder[property.Name] = property;
-                propertiesByColumnNameBuilder[columnName] = property;
 
                 MethodInfo? getMethod = property.GetMethod;
 
@@ -110,7 +121,6 @@ namespace Forget.Core.Caching
 
             ColumnNamesByPropertyName = columnNamesByPropertyNameBuilder.ToImmutable();
             PropertiesByPropertyName = propertiesByPropertyNameBuilder.ToImmutable();
-            PropertiesByColumnName = propertiesByColumnNameBuilder.ToImmutable();
             PropertyGettersByPropertyName = propertyGettersByPropertyNameBuilder.ToImmutable();
             UpdatePropertiesByPropertyName = UpdateProperties.ToImmutableDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
         }

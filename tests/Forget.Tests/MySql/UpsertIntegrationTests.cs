@@ -1,3 +1,4 @@
+using Dapper;
 using Forget.MySql.Extensions;
 using MySqlConnector;
 using System.Collections.Concurrent;
@@ -103,6 +104,55 @@ namespace Forget.Tests.MySql
 
             AssertNoFailures(failures);
         }
+
+        [Fact]
+        public async Task UpsertAsync_FromManyConnectionsAtOnceOnTheSameGeneratedId_UpdatesTheRowAndFailsNowhere()
+        {
+            ConcurrentBag<Exception> failures = [];
+            GeneratedConcurrentRow row = new() { Name = "first" };
+
+            await EmptyGeneratedConcurrentAsync();
+            await _fixture.Connection.InsertAsync(row, cancellationToken: Ct);
+
+            for (int round = 0; round < Rounds; round++)
+            {
+                await RunAtOnceAsync(failures, async (connection, caller) =>
+                    await connection.UpsertAsync(new GeneratedConcurrentRow { Id = row.Id, Name = $"caller {caller}" }, cancellationToken: Ct));
+
+                await RunAtOnceAsync(failures, async (connection, caller) =>
+                    await connection.UpsertRangeAsync([new GeneratedConcurrentRow { Id = row.Id, Name = $"range {caller}" }], cancellationToken: Ct));
+            }
+
+            AssertNoFailures(failures);
+            Assert.StartsWith("range", Assert.Single(await _fixture.Connection.GetAllAsync<GeneratedConcurrentRow>(cancellationToken: Ct)).Name);
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(20)]
+        public async Task UpsertAsync_FromManyConnectionsAtOnceWithNewRowsOnAnEmptyTable_InsertsEveryRowAndFailsNowhere(int count)
+        {
+            for (int round = 0; round < Rounds; round++)
+            {
+                ConcurrentBag<Exception> failures = [];
+                await EmptyGeneratedConcurrentAsync();
+
+                await RunAtOnceAsync(failures, async (connection, caller) =>
+                {
+                    GeneratedConcurrentRow[] rows = [.. Enumerable.Range(0, count).Select(i => new GeneratedConcurrentRow { Name = $"{caller}-{i}" })];
+
+                    if (count == 1)
+                        await connection.UpsertAsync(rows[0], cancellationToken: Ct);
+                    else
+                        await connection.UpsertRangeAsync(rows, cancellationToken: Ct);
+                });
+
+                AssertNoFailures(failures);
+                Assert.Equal((Callers - failures.Count) * count, await _fixture.Connection.CountAsync<GeneratedConcurrentRow>(cancellationToken: Ct));
+            }
+        }
+
+        private Task<int> EmptyGeneratedConcurrentAsync() => _fixture.Connection.ExecuteAsync(new CommandDefinition("TRUNCATE TABLE `GeneratedConcurrent`", cancellationToken: Ct));
 
         /// <summary>
         /// Opens <see cref="Callers"/> connections, holds every caller at a gate until all of them are ready, then

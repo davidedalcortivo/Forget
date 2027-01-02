@@ -8,7 +8,7 @@ namespace Forget.Tests.PostgreSql
     /// <summary>
     /// The compatibility rule lets a narrower number be compared with, and written to, a <c>double</c> or a <c>float</c>
     /// column (an integer of up to 32 bits for a <c>double</c>, one of up to 16 bits for a <c>float</c>) because every such
-    /// value is exactly representable. Here the four engines confirm it.
+    /// value is exactly representable. Here every engine confirms it.
     /// </summary>
     [Collection(PostgreSqlCollection.Name)]
     public class NumericColumnsIntegrationTests

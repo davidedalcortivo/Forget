@@ -13,6 +13,7 @@ namespace Forget.Tests.Core
                 { "MySql", Forget.MySql.Strategies.SqlDialectStrategy.Instance },
                 { "Oracle", Forget.Oracle.Strategies.SqlDialectStrategy.Instance },
                 { "PostgreSql", Forget.PostgreSql.Strategies.SqlDialectStrategy.Instance },
+                { "Sqlite", Forget.Sqlite.Strategies.SqlDialectStrategy.Instance },
                 { "SqlServer", Forget.SqlServer.Strategies.SqlDialectStrategy.Instance }
             };
         }

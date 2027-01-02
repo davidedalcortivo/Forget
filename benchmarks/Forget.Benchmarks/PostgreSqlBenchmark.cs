@@ -15,6 +15,9 @@ namespace Forget.Benchmarks
     {
         protected const int RowCount = 50_000;
 
+        // The default batchSize of Forget. EF Core gets the same one, so both send the same number of commands.
+        protected const int BatchSize = 500;
+
         protected const string Select = "SELECT \"Id\", \"Name\", \"Category\", \"IsActive\", \"Price\", \"Note\" FROM dbo.\"Product\"";
 
         private static int _nextId = 1_000_000;
@@ -57,7 +60,7 @@ namespace Forget.Benchmarks
                 ANALYZE dbo."Product";
                 """);
 
-            Options = new DbContextOptionsBuilder<BenchmarkContext>().UseNpgsql(Connection).Options;
+            Options = new DbContextOptionsBuilder<BenchmarkContext>().UseNpgsql(Connection, o => o.MaxBatchSize(BatchSize)).Options;
         }
 
         [GlobalCleanup]

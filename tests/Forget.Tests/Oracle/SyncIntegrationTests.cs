@@ -172,6 +172,12 @@ namespace Forget.Tests.Oracle
             Assert.Equal("closed", connection.GetById<SyncWidget>(360)!.Name);
             Assert.Equal(ConnectionState.Closed, connection.State);
 
+            int openings = 0;
+            connection.StateChange += (_, x) => openings += x.CurrentState == ConnectionState.Open ? 1 : 0;
+            Assert.Equal(2, connection.GetByIdRange<SyncWidget>(new[] { 360, 361 }, batchSize: 1).Count);
+            Assert.Equal(1, openings);
+            Assert.Equal(ConnectionState.Closed, connection.State);
+
             connection.Upsert(NewWidget(360, "upserted"));
             Assert.Equal(ConnectionState.Closed, connection.State);
             Assert.Equal("upserted", connection.GetById<SyncWidget>(360)!.Name);

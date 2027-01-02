@@ -73,40 +73,12 @@ namespace Forget.Core.Abstractions.Strategies
 
         public virtual SqlTemplate UpdateSqlBuilder<TEntity>() where TEntity : class
         {
-            string tableName = EntityInfoCache<TEntity>.TableName;
-            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
-
-            StringBuilder sqlBuffer = new();
-
-            sqlBuffer.Append("UPDATE ");
-            sqlBuffer.AppendLine(SqlDialectStrategy.RenderTable(schemaName, tableName));
-            sqlBuffer.AppendLine("SET");
-            sqlBuffer.Append(SqlDialectStrategy.Placeholder);
-            sqlBuffer.Append(SqlDialectStrategy.Terminator);
-
-            return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
+            return BuildUpdateSql<TEntity>();
         }
 
         public virtual SqlTemplate InsertSqlBuilder<TEntity>() where TEntity : class
         {
-            string tableName = EntityInfoCache<TEntity>.TableName;
-            string? schemaName = EntityInfoCache<TEntity>.SchemaName;
-            ImmutableArray<PropertyInfo> insertProperties = EntityInfoCache<TEntity>.InsertProperties;
-
-            StringBuilder sqlBuffer = new();
-
-            sqlBuffer.Append("INSERT INTO ");
-            sqlBuffer.Append(SqlDialectStrategy.RenderTable(schemaName, tableName));
-            sqlBuffer.Append(" (");
-            sqlBuffer.AppendColumns<TEntity>(SqlDialectStrategy, insertProperties, null, "    ", false, false);
-            sqlBuffer.AppendLine();
-            sqlBuffer.AppendLine(")");
-            sqlBuffer.AppendLine("VALUES (");
-            sqlBuffer.AppendLine(SqlDialectStrategy.Placeholder);
-            sqlBuffer.Append(')');
-            sqlBuffer.Append(SqlDialectStrategy.Terminator);
-
-            return new(sqlBuffer.ToString(), SqlDialectStrategy.Terminator, SqlDialectStrategy.Placeholder);
+            return BuildInsertSql<TEntity>(string.Empty, string.Empty, string.Empty);
         }
 
         public virtual SqlTemplate DeleteSqlBuilder<TEntity>() where TEntity : class
@@ -125,6 +97,11 @@ namespace Forget.Core.Abstractions.Strategies
         }
 
         public abstract SqlTemplate UpsertSqlBuilder<TEntity>() where TEntity : class;
+
+        public virtual SqlTemplate UpdateInsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            return new SqlTemplate();
+        }
 
         public virtual SqlTemplate GetByIdRangeSqlBuilder<TEntity>() where TEntity : class
         {
@@ -188,6 +165,28 @@ namespace Forget.Core.Abstractions.Strategies
         }
 
         public abstract SqlTemplate UpsertRangeSqlBuilder<TEntity>() where TEntity : class;
+
+        public virtual SqlTemplate UpdateInsertRangeSqlBuilder<TEntity>() where TEntity : class
+        {
+            return new SqlTemplate();
+        }
+
+        public abstract SqlTemplate GeneratedIdInsertSqlBuilder<TEntity>() where TEntity : class;
+
+        public virtual SqlTemplate GeneratedIdInsertRangeSqlBuilder<TEntity>() where TEntity : class
+        {
+            return new(SqlDialectStrategy.Placeholder, string.Empty, SqlDialectStrategy.Placeholder);
+        }
+
+        public virtual SqlTemplate GeneratedIdUpsertSqlBuilder<TEntity>() where TEntity : class
+        {
+            return new SqlTemplate();
+        }
+
+        public virtual SqlTemplate GeneratedIdUpsertRangeSqlBuilder<TEntity>() where TEntity : class
+        {
+            return new(SqlDialectStrategy.Placeholder, string.Empty, SqlDialectStrategy.Placeholder);
+        }
 
         public abstract SqlTemplate ExistsSqlBuilder<TEntity>() where TEntity : class;
 

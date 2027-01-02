@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -28,6 +29,7 @@
     <ProjectReference Include="..\..\src\Forget.MySql\Forget.MySql.csproj" />
     <ProjectReference Include="..\..\src\Forget.Oracle\Forget.Oracle.csproj" />
     <ProjectReference Include="..\..\src\Forget.PostgreSql\Forget.PostgreSql.csproj" />
+    <ProjectReference Include="..\..\src\Forget.Sqlite\Forget.Sqlite.csproj" />
     <ProjectReference Include="..\..\src\Forget.SqlServer\Forget.SqlServer.csproj" />
   </ItemGroup>
 

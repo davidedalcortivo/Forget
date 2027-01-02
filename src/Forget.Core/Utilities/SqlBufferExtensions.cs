@@ -148,7 +148,7 @@ namespace Forget.Core.Utilities
             return sqlBuffer;
         }
 
-        public static StringBuilder AppendNullSafeEquals(this StringBuilder sqlBuffer, string left, string right, int index, string indentation)
+        public static StringBuilder AppendNullSafeEquals(this StringBuilder sqlBuffer, ISqlDialectStrategy sqlDialectStrategy, string left, string right, int index, string indentation)
         {
             if (index > 0)
             {
@@ -158,6 +158,18 @@ namespace Forget.Core.Utilities
             }
 
             sqlBuffer.Append(indentation);
+
+            if (sqlDialectStrategy.NullSafeOperator is not null)
+            {
+                sqlBuffer.Append(left);
+                sqlBuffer.Append(' ');
+                sqlBuffer.Append(sqlDialectStrategy.NullSafeOperator);
+                sqlBuffer.Append(' ');
+                sqlBuffer.Append(right);
+
+                return sqlBuffer;
+            }
+
             sqlBuffer.AppendLine("(");
             sqlBuffer.Append(indentation);
             sqlBuffer.Append("    ");
@@ -181,7 +193,7 @@ namespace Forget.Core.Utilities
             List<SortDescriptor<TEntity>> sortDescriptorList = sortDescriptors is null ? [] : sortDescriptors.AsList();
 
             if (forceSorting && sortDescriptorList.Count == 0)
-                sortDescriptorList.Add(new(EntityInfoCache<TEntity>.IdProperty.Name));
+                sortDescriptorList = [new(EntityInfoCache<TEntity>.IdProperty.Name)];
 
             if (sortDescriptorList.Count > 0)
             {
@@ -208,10 +220,10 @@ namespace Forget.Core.Utilities
             return sqlBuffer;
         }
 
-        public static StringBuilder AppendAndBindParameter(this StringBuilder sqlBuffer, ISqlDialectStrategy sqlDialectStrategy, DynamicParameters parameters, string name, object? value)
+        public static StringBuilder AppendAndBindParameter(this StringBuilder sqlBuffer, ISqlDialectStrategy sqlDialectStrategy, DynamicParameters parameters, string name, object? value, Type? type)
         {
             sqlBuffer.Append(sqlDialectStrategy.RenderParameter(name));
-            parameters.Add(name, value);
+            parameters.Add(name, value, sqlDialectStrategy.GetDbType(type, value));
 
             return sqlBuffer;
         }
@@ -225,7 +237,7 @@ namespace Forget.Core.Utilities
                 string propertyName = properties[i].Name;
                 object? parameterValue = propertyGettersByPropertyName[propertyName](entity);
 
-                sqlBuffer.AppendAndBindParameter(sqlDialectStrategy, parameters, $"{propertyName}_{row}", parameterValue);
+                sqlBuffer.AppendAndBindParameter(sqlDialectStrategy, parameters, $"{propertyName}_{row}", parameterValue, properties[i].PropertyType);
                 sqlBuffer.AppendSeparator(i, properties.Length, true);
             }
 
