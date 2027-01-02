@@ -130,6 +130,29 @@ await connection.DeleteAsync<Product>(id: 42);
 await connection.UpsertAsync(new Product { Sku = "SKU-1", Name = "Widget", Category = "Tools", Price = 12.50m, IsActive = true });
 ```
 
+## Methods
+
+Each one also exists with the `Async` suffix:
+
+| Method | Takes | Example |
+|--------|-------|---------|
+| `GetAll` | a filter, a sort | `GetAll<Product>(p => p.IsActive)` |
+| `GetFirst`, `GetFirstOrDefault` | a filter, a sort | `GetFirstOrDefault<Product>(p => p.Sku == sku)` |
+| `GetSingle`, `GetSingleOrDefault` | a filter | `GetSingle<Product>(p => p.Sku == sku)` |
+| `GetById`, `GetByIdRange` | an id, a list of ids | `GetByIdRange<Product>(ids)` |
+| `GetPage` | a filter, a sort, `skip` and `take` | `GetPage<Product>(p => p.IsActive, sort, skip: 20, take: 10)` |
+| `Update` | an entity, or the columns to change and a filter | `Update<Product>(new { IsActive = false }, p => ids.Contains(p.Id))` |
+| `UpdateRange` | a list of entities | `UpdateRange(products)` |
+| `Insert`, `InsertRange` | an entity, a list of entities | `InsertRange(products, populateIds: true)` |
+| `Delete` | an entity, an id or a filter | `Delete<Product>(p => p.Price == 0)` |
+| `DeleteRange` | a list of entities or of ids | `DeleteRange<Product>(ids)` |
+| `Upsert`, `UpsertRange` | an entity, a list of entities | `UpsertRange(products)` |
+| `Exists`, `Count` | a filter | `Count<Product>(p => p.IsActive)` |
+| `Avg`, `Sum` | a column, a filter | `Avg<Product>(p => p.Price, p => p.IsActive)` |
+| `Min`, `Max` | a column, a filter | `Max<Product, decimal>(p => p.Price)` |
+
+The writes return the number of rows affected. Filters and sorts are optional, so `Delete<Product>()` deletes every row.
+
 ## Filtering, two ways
 
 A predicate you can write at compile time works exactly like you'd expect:
@@ -157,6 +180,11 @@ FilterGroup<Product> filter = new(
 
 IReadOnlyList<Product> results = await connection.GetAllAsync(filter);
 ```
+
+A name that isn't a property of the entity throws an `ArgumentException`. The other operators are `Equal` (the default),
+`NotEqual`, `GreaterThan`, `GreaterThanOrEqual`, `LessThanOrEqual`, `StartsWith`, `EndsWith` and `In`. A group combines
+its filters with `AND`, or with `OR` if you pass `LogicalOperator.OrElse`, and can contain other groups. You can add a
+filter later with `filter.FilterNodes.Add(...)`; an empty group matches every row.
 
 `GetAll`, `GetFirst`, `GetFirstOrDefault`, `GetSingle`, `GetSingleOrDefault`, `GetPage`, `Update`, `Delete`,
 `Exists`, `Count`, `Avg`, `Sum`, `Min`, and `Max` (and their respective asynchronous overloads) all accept either
@@ -197,6 +225,8 @@ IReadOnlyList<Product> page = await connection.GetPageAsync<Product>(
     skip: 20,
     take: 10);
 ```
+
+`SortDescriptor` also takes the name of the property, as a filter does: `new SortDescriptor<Product>("Price")`.
 
 ## Common parameters
 
@@ -603,6 +633,23 @@ them, which is useful for logging, testing, or executing manually:
 DbCommandInfo command = connection.UpsertCommand(product);
 // command.Sql, command.Parameters
 ```
+
+## Working with AI agents
+
+Coding agents know Dapper well, and can write SQL by hand even where Forget is installed. To have them use it, add these
+lines to the file your agent reads first, such as `AGENTS.md` (`CLAUDE.md` for Claude Code):
+
+```markdown
+## Data access
+
+This project uses [Forget](https://github.com/davidedalcortivo/Forget), a set of extension methods on top of Dapper.
+
+- For queries and writes on a single table, call the Forget methods on the connection (`GetAllAsync`, `GetPageAsync`,
+  `UpdateAsync`, `InsertRangeAsync`, `UpsertRangeAsync`, ...) instead of writing SQL.
+- For joins, `GROUP BY` and any other custom SQL, use Dapper on the same connection.
+```
+
+The agent can find the rest in this README, which is inside every package, next to the XML documentation of each method.
 
 ## Versioning
 
